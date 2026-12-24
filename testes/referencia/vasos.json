@@ -1,0 +1,47 @@
+{
+  "origem": "PROMPT.md, seção 7.2. Só mude com autorização do dono.",
+  "vasos": [
+    { "nome": "ondas", "parametros": {}, "volumeCm3": 98.6, "balancoGraus": 25.6, "furos": 1 },
+    {
+      "nome": "lisa",
+      "parametros": { "barrigaMm": 0, "torcaoGraus": 0, "textura": { "tipo": "lisa" } },
+      "volumeCm3": 62.9,
+      "balancoGraus": 8.5,
+      "furos": 1
+    },
+    {
+      "nome": "canelada",
+      "parametros": {
+        "textura": { "tipo": "canelada", "quantidade": 20, "profundidadeMm": 2 },
+        "furos": { "quantidade": 3, "diametroMm": 8 }
+      },
+      "volumeCm3": 85.0,
+      "balancoGraus": 25.7,
+      "furos": 3
+    },
+    {
+      "nome": "facetas",
+      "parametros": {
+        "barrigaMm": 0,
+        "torcaoGraus": 45,
+        "textura": { "tipo": "facetas", "quantidade": 8 }
+      },
+      "volumeCm3": 84.0,
+      "balancoGraus": 16.2,
+      "furos": 1
+    },
+    {
+      "nome": "aberto",
+      "parametros": {
+        "alturaMm": 40,
+        "diametroBaseMm": 60,
+        "diametroTopoMm": 160,
+        "barrigaMm": 0
+      },
+      "volumeCm3": 64.0,
+      "balancoGraus": 60.3,
+      "furos": 1
+    }
+  ],
+  "pratinho": { "volumeCm3": 23.6, "balancoGraus": 0, "furos": 0 }
+}

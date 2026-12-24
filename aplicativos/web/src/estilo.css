@@ -1,0 +1,130 @@
+@import "tailwindcss";
+@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/figtree";
+
+@theme {
+  --color-*: initial;
+  --color-fundo: #edf1ee;
+  --color-superficie: #ffffff;
+  --color-texto: #17302a;
+  --color-suave: #4f645d;
+  --color-acao: #c2255c;
+  --color-acao-escura: #a01c4a;
+  --color-aprovado: #2b7a4b;
+  --color-atencao: #8a5200;
+  --color-reprovado: #b42318;
+  --color-campo: #7c8f88;
+  --color-linha: #d3dcd7;
+  --color-white: #ffffff;
+
+  --font-sans: "Figtree Variable", system-ui, sans-serif;
+  --font-titulo: "Bricolage Grotesque Variable", system-ui, sans-serif;
+
+  --text-*: initial;
+  --text-14: 0.875rem;
+  --text-14--line-height: 1.45;
+  --text-16: 1rem;
+  --text-16--line-height: 1.5;
+  --text-18: 1.125rem;
+  --text-18--line-height: 1.45;
+  --text-22: 1.375rem;
+  --text-22--line-height: 1.3;
+  --text-28: 1.75rem;
+  --text-28--line-height: 1.2;
+  --text-40: 2.5rem;
+  --text-40--line-height: 1.1;
+
+  --radius-campo: 6px;
+  --radius-painel: 12px;
+  --shadow-flutua: 0 8px 28px rgb(23 48 42 / 0.16);
+}
+
+@layer base {
+  html {
+    background: var(--color-fundo);
+    color: var(--color-texto);
+    font-size: 100%;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    font-variant-numeric: tabular-nums;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-titulo);
+    font-weight: 600;
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-texto);
+    outline-offset: 2px;
+  }
+  button,
+  summary,
+  [role="tab"] {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  dialog::backdrop {
+    background: rgb(23 48 42 / 0.45);
+  }
+}
+
+/* Área de toque de 44 px, com a linha fina e o botão redondo. */
+.deslizante {
+  appearance: none;
+  height: 44px;
+  background: transparent;
+  touch-action: pan-y;
+}
+.deslizante::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(
+    to right,
+    var(--color-texto) var(--parte),
+    var(--color-linha) var(--parte)
+  );
+}
+.deslizante::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--color-linha);
+}
+.deslizante::-moz-range-progress {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--color-texto);
+}
+.deslizante::-webkit-slider-thumb {
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -9px;
+  border-radius: 50%;
+  border: 3px solid var(--color-superficie);
+  background: var(--color-texto);
+  box-shadow: 0 0 0 1px var(--color-texto);
+}
+.deslizante::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 3px solid var(--color-superficie);
+  background: var(--color-texto);
+  box-shadow: 0 0 0 1px var(--color-texto);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    /* biome-ignore lint/complexity/noImportantStyles: precisa vencer qualquer animação */
+    animation: none !important;
+    /* biome-ignore lint/complexity/noImportantStyles: precisa vencer qualquer animação */
+    transition: none !important;
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "name": "atelie-vasos",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "aplicativos/*",
+    "pacotes/*"
+  ],
+  "scripts": {
+    "dev": "node roteiros/dev.mjs",
+    "tipos": "tsc --noEmit",
+    "test:unidade": "vitest run",
+    "test:geometria": "vitest run --project geometria",
+    "test:telas": "npm run build && playwright test",
+    "verificar": "npm run --silent tipos && biome check . && npm run --silent test:unidade",
+    "build": "npm run build -w @atelie/web",
+    "start": "node aplicativos/servidor/src/index.ts",
+    "banco:gerar": "cd aplicativos/servidor && drizzle-kit generate",
+    "backup": "node aplicativos/servidor/src/comandos.ts backup",
+    "restaurar": "node aplicativos/servidor/src/comandos.ts restaurar",
+    "senha": "node aplicativos/servidor/src/comandos.ts senha",
+    "avaliar:ia": "node aplicativos/servidor/testes/avaliar-ia.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@playwright/test": "1.66.1",
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}
