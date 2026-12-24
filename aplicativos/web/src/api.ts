@@ -22,6 +22,9 @@ export class ErroApi extends Error {
   }
 }
 
+/** Quem cuida do login troca esta função, para levar a pessoa de volta à entrada. */
+export const sessao = { aoVencer: () => {} };
+
 async function chamar(metodo: string, caminho: string, corpo?: unknown) {
   let r: Response;
   try {
@@ -35,6 +38,7 @@ async function chamar(metodo: string, caminho: string, corpo?: unknown) {
     throw new ErroApi('Sem conexão. Confira a internet e tente de novo.', 0);
   }
   if (r.ok) return r;
+  if (r.status === 401 && caminho.startsWith('/painel')) sessao.aoVencer();
   const e = await r.json().catch(() => null);
   throw new ErroApi(e?.mensagem ?? 'Algo falhou. Tente de novo.', r.status, e?.campos);
 }
@@ -117,6 +121,7 @@ export interface Tarefas {
     semPix: boolean;
     semFornecedor: boolean;
   };
+  backupAtrasado: boolean;
 }
 export interface LinhaPedido {
   id: string;
@@ -161,6 +166,7 @@ export interface PedidoPainel extends Omit<LinhaPedido, 'cliente'> {
   endereco: string;
   clienteId: string | null;
   cliente: { id: string; nome: string; whatsapp: string } | null;
+  pedidosDaPessoa: string[];
   itens: ItemPainel[];
   eventos: { id: string; de: Situacao | null; para: Situacao; quando: string; nota: string }[];
   pacotes: Pacote[];
@@ -173,6 +179,7 @@ export interface VasoSalvo {
   parametros: Vaso;
   cor: string;
   publicado: boolean;
+  resultado?: Resultado;
 }
 export interface RespostaConfiguracoes {
   valores: Configuracoes;

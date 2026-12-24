@@ -82,14 +82,17 @@ export function consertar(vaso: Vaso, area: AreaUtil, fixos: string[] = []): Vas
     if (resultado !== 'reprovado') return atual;
     const alvo = conferencia.find((c) => c.resultado === 'reprovado' && c.correcoes.length > 0);
     if (!alvo) break;
-    const tentativa = alvo.correcoes
-      .map(({ id }) => (ehCorrecao(id) ? corrigir(motor, atual, alvo.verificacao, id, area) : null))
-      .find(
-        (r) =>
-          r?.resolvido && fixos.every((f) => r.vaso[f as keyof Vaso] === atual[f as keyof Vaso]),
-      );
+    let tentativa: Vaso | undefined;
+    for (const { id } of alvo.correcoes) {
+      if (!ehCorrecao(id)) continue;
+      const r = corrigir(motor, atual, alvo.verificacao, id, area);
+      if (r.resolvido && fixos.every((f) => r.vaso[f as keyof Vaso] === atual[f as keyof Vaso])) {
+        tentativa = r.vaso;
+        break;
+      }
+    }
     if (!tentativa) break;
-    atual = tentativa.vaso;
+    atual = tentativa;
   }
   return conferir(motor, atual, area, 'previa').resultado === 'reprovado' ? vaso : atual;
 }

@@ -14,6 +14,8 @@ import {
   type Malha,
   type Motor,
   medirCaixa,
+  raioNominal,
+  raioPratinho,
 } from '../src/index.ts';
 
 let motor: Motor;
@@ -216,4 +218,12 @@ test('qualquer combinação dentro das faixas é conferida, e o que passa é fab
     expect(r.medidas?.paredeMm).toBeGreaterThan(1.19);
   }
   expect(aprovados).toBeGreaterThan(3);
+});
+
+test('o vaso que abre cedo ganha um pratinho em que ele assenta', () => {
+  const v = vaso({ alturaMm: 70, diametroTopoMm: 105, diametroBaseMm: 78, barrigaMm: 13 });
+  const naBorda = raioNominal(v, 9 / v.alturaMm);
+  expect(naBorda).toBeGreaterThan(v.diametroBaseMm / 2 + 6); // travaria no pratinho comum
+  expect(raioPratinho(v) - v.paredeMm).toBeGreaterThanOrEqual(naBorda + 1.9);
+  expect(raioPratinho(vaso({}))).toBe(43); // o caso comum não muda
 });

@@ -1,4 +1,4 @@
-import type { Conferencia, Resultado } from '@atelie/contratos';
+import { type Conferencia, lerNumero, type Resultado } from '@atelie/contratos';
 import {
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
@@ -194,6 +194,7 @@ export function CampoNumero({
   prefixo?: string;
   sufixo?: string;
   aviso?: string | undefined;
+  erro?: string | undefined;
   ajuda?: ReactNode;
   disabled?: boolean;
 }) {
@@ -203,8 +204,10 @@ export function CampoNumero({
   const { aviso, ajuda, disabled } = p;
   useEffect(() => {
     mudar((t) => {
-      const n = Math.round(Number(t.replace(/\./g, '').replace(',', '.')) * escala * 100) / 100;
-      return n === valor ? t : paraTexto(valor / escala, casas);
+      const n = lerNumero(t);
+      return n !== null && Math.round(n * escala * 100) / 100 === valor
+        ? t
+        : paraTexto(valor / escala, casas);
     });
   }, [valor, escala, casas]);
   return (
@@ -212,7 +215,7 @@ export function CampoNumero({
       rotulo={rotulo}
       aviso={aviso}
       ajuda={ajuda}
-      erro={ruim ? 'Escreva só números. Exemplo: 24,50' : undefined}
+      erro={ruim ? 'Escreva só números. Exemplo: 24,50' : p.erro}
     >
       {(c) => (
         <div className="flex items-center gap-2">
@@ -221,16 +224,17 @@ export function CampoNumero({
             {...c}
             disabled={disabled}
             inputMode="decimal"
+            data-ruim={ruim || undefined}
             value={texto}
             onFocus={(e) => e.target.select()}
             onChange={(e) => {
               const t = e.target.value;
               mudar(t);
-              const n = Number(t.trim().replace(/\./g, '').replace(',', '.'));
-              const bom = t.trim() !== '' && Number.isFinite(n) && n >= 0;
-              setRuim(!bom);
-              if (bom) aoMudar(escala === 100 ? Math.round(n * 100) : n);
+              const n = lerNumero(t);
+              setRuim(n === null);
+              if (n !== null) aoMudar(escala === 100 ? Math.round(n * 100) : n);
             }}
+            onBlur={() => !ruim && mudar(paraTexto(valor / escala, casas))}
           />
           {sufixo && <span className="shrink-0 text-suave">{sufixo}</span>}
         </div>

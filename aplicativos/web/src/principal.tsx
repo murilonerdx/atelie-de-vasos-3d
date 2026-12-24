@@ -2,6 +2,7 @@ import { lazy, StrictMode, Suspense, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router';
 import { Carregando, Falha } from './componentes/basicos.tsx';
+import { LimiteDeErro } from './componentes/limite.tsx';
 import { SoDono, useSessao } from './componentes/moldura.tsx';
 import { Acompanhar, BuscarPedido, NaoAchou, Pedir, Vitrine } from './paginas/Loja.tsx';
 import './estilo.css';
@@ -65,8 +66,10 @@ const raiz = document.getElementById('raiz');
 if (!raiz) throw new Error('Elemento #raiz não encontrado');
 createRoot(raiz).render(
   <StrictMode>
-    <BrowserRouter>
-      <Rotas />
-    </BrowserRouter>
+    <LimiteDeErro>
+      <BrowserRouter>
+        <Rotas />
+      </BrowserRouter>
+    </LimiteDeErro>
   </StrictMode>,
 );

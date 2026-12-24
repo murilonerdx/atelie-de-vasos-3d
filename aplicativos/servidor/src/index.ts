@@ -5,6 +5,7 @@ import { criarOllama } from './ia/modelo.ts';
 
 const { app, codigoInstalacao, precisaInstalar } = await criarApp({
   pastaDados: a.pastaDados,
+  pastaBackups: a.pastaBackups,
   url: a.url,
   site: a.site,
   atrasDeProxy: a.atrasDeProxy,

@@ -1,0 +1,10 @@
+**
+!package.json
+!package-lock.json
+!tsconfig.json
+!aplicativos
+!pacotes
+**/node_modules
+**/dist
+**/testes
+**/.env*

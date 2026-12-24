@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import Database from 'better-sqlite3';
 import { NOME_BANCO } from './banco/index.ts';
@@ -21,7 +21,10 @@ function conferirBanco(arquivo: string) {
 
 /** Copia o banco em uso com segurança, mais os pacotes e o segredo do login. */
 export async function fazerBackup(pastaDados: string, pastaBackups: string, nome = hoje()) {
-  const destino = join(pastaBackups, nome);
+  // Tudo é feito em uma pasta provisória: a do dia só aparece completa e conferida.
+  const final = join(pastaBackups, nome);
+  const destino = `${final}.incompleto`;
+  rmSync(destino, { recursive: true, force: true });
   mkdirSync(destino, { recursive: true });
   const banco = new Database(join(pastaDados, NOME_BANCO), { readonly: true });
   try {
@@ -33,12 +36,14 @@ export async function fazerBackup(pastaDados: string, pastaBackups: string, nome
     if (existsSync(join(pastaDados, extra)))
       cpSync(join(pastaDados, extra), join(destino, extra), { recursive: true });
   const pedidos = conferirBanco(join(destino, NOME_BANCO));
+  rmSync(final, { recursive: true, force: true });
+  renameSync(destino, final);
   const diarios = readdirSync(pastaBackups)
     .filter((n) => /^\d{4}-\d{2}-\d{2}$/.test(n))
     .sort();
   for (const velho of diarios.slice(0, -DIAS_GUARDADOS))
     rmSync(join(pastaBackups, velho), { recursive: true });
-  return { destino, pedidos };
+  return { destino: final, pedidos };
 }
 
 /** Só restaura em pasta vazia: nunca escreve por cima de dados existentes. */
@@ -50,6 +55,15 @@ export function restaurarBackup(origem: string, destino: string) {
     );
   cpSync(origem, destino, { recursive: true });
   return conferirBanco(join(destino, NOME_BANCO));
+}
+
+/** Verdadeiro quando faz mais de um dia inteiro sem backup completo. */
+export function backupAtrasado(pastaBackups: string) {
+  const dias = existsSync(pastaBackups)
+    ? readdirSync(pastaBackups).filter((n) => /^\d{4}-\d{2}-\d{2}$/.test(n))
+    : [];
+  const anteontem = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toLocaleDateString('sv-SE');
+  return !dias.some((d) => d > anteontem);
 }
 
 export function agendarBackup(pastaDados: string, pastaBackups: string) {

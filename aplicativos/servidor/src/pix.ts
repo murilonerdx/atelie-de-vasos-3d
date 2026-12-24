@@ -26,7 +26,7 @@ function digitosConferem(n: string, base: number, pesoMax: number) {
     let soma = 0;
     let peso = 2;
     for (let j = i - 1; j >= 0; j--) {
-      soma += Number(n[j]) * peso;
+      soma += (n.charCodeAt(j) - 48) * peso; // letras do CNPJ novo valem o código ASCII menos 48
       peso = peso === pesoMax ? 2 : peso + 1;
     }
     const resto = soma % 11;
@@ -35,7 +35,7 @@ function digitosConferem(n: string, base: number, pesoMax: number) {
   return !/^(\d)\1+$/.test(n);
 }
 export const cpfValido = (n: string) => /^\d{11}$/.test(n) && digitosConferem(n, 9, 12);
-export const cnpjValido = (n: string) => /^\d{14}$/.test(n) && digitosConferem(n, 12, 9);
+export const cnpjValido = (n: string) => /^[0-9A-Z]{12}\d{2}$/.test(n) && digitosConferem(n, 12, 9);
 
 /** Devolve a chave no formato que o banco espera, ou `null` se não reconhecer. */
 export function normalizarChavePix(bruta: string): string | null {
@@ -46,7 +46,7 @@ export function normalizarChavePix(bruta: string): string | null {
     const n = v.replace(/\D/g, '');
     return /^55\d{10,11}$/.test(n) ? `+${n}` : null;
   }
-  const n = v.replace(/[\s./-]/g, '');
+  const n = v.replace(/[\s./-]/g, '').toUpperCase();
   // Onze números podem ser CPF ou celular: celular precisa vir com +55, para não errar o destino.
   return cpfValido(n) || cnpjValido(n) ? n : null;
 }

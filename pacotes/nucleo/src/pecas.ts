@@ -103,7 +103,22 @@ export const FOLGA_PRATINHO_MM = 6;
 export const ALTURA_PRATINHO_MM = 14;
 export const NERVURA_MM = 2;
 
-export const raioPratinho = (p: Vaso) => p.diametroBaseMm / 2 + FOLGA_PRATINHO_MM + p.paredeMm;
+/** Espaço mínimo entre o corpo do vaso e a borda do pratinho, para ele assentar sem travar. */
+export const ENCAIXE_PRATINHO_MM = 2;
+
+/**
+ * Raio de fora. A folga padrão parte da base; um vaso que abre muito logo no começo ganha um
+ * pratinho mais largo, porque encostaria na borda antes de assentar nas nervuras.
+ */
+export function raioPratinho(p: Vaso) {
+  const dentroDoPrato = Math.max(0, ALTURA_PRATINHO_MM - p.fundoMm - NERVURA_MM);
+  let corpo = 0;
+  for (let i = 0; i <= 12; i++)
+    corpo = Math.max(corpo, raioNominal(p, (dentroDoPrato * i) / 12 / p.alturaMm));
+  return (
+    Math.max(p.diametroBaseMm / 2 + FOLGA_PRATINHO_MM, corpo + ENCAIXE_PRATINHO_MM) + p.paredeMm
+  );
+}
 
 /** Pratinho com 3 nervuras: o vaso fica apoiado acima do fundo e a água consegue sair. */
 function montarPratinho(motor: Motor, p: Vaso, qualidade: Qualidade, g: Guardar): Solido {

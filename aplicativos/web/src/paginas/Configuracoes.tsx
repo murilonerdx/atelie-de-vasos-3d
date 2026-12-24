@@ -145,29 +145,60 @@ function Formularios({
           ])
         }
       >
-        {() => (
+        {(erros) => (
           <div className="grid gap-4 sm:grid-cols-2">
             <CampoNumero
               rotulo="Impressão, por grama"
               ajuda="Quanto quem imprime cobra."
               {...dinheiro('fornecedorCentavosPorGrama')}
+              erro={erros.fornecedorCentavosPorGrama}
             />
             <CampoNumero
               rotulo="Impressão, valor mínimo por vaso"
               {...dinheiro('fornecedorMinimoCentavos')}
+              erro={erros.fornecedorMinimoCentavos}
             />
-            <CampoNumero rotulo="Frete até você, por vaso" {...dinheiro('freteCentavos')} />
-            <CampoNumero rotulo="Embalagem" {...dinheiro('embalagemCentavos')} />
-            <CampoNumero rotulo="Tempo de acabamento" {...numero('acabamentoMinutos', 'min')} />
-            <CampoNumero rotulo="Valor da sua hora" {...dinheiro('valorHoraCentavos')} />
-            <CampoNumero rotulo="Planta" {...dinheiro('plantaCentavos')} />
-            <CampoNumero rotulo="Reserva para perdas" {...numero('reservaPct', '%')} />
+            <CampoNumero
+              rotulo="Frete até você, por vaso"
+              {...dinheiro('freteCentavos')}
+              erro={erros.freteCentavos}
+            />
+            <CampoNumero
+              rotulo="Embalagem"
+              {...dinheiro('embalagemCentavos')}
+              erro={erros.embalagemCentavos}
+            />
+            <CampoNumero
+              rotulo="Tempo de acabamento"
+              {...numero('acabamentoMinutos', 'min')}
+              erro={erros.acabamentoMinutos}
+            />
+            <CampoNumero
+              rotulo="Valor da sua hora"
+              {...dinheiro('valorHoraCentavos')}
+              erro={erros.valorHoraCentavos}
+            />
+            <CampoNumero
+              rotulo="Planta"
+              {...dinheiro('plantaCentavos')}
+              erro={erros.plantaCentavos}
+            />
+            <CampoNumero
+              rotulo="Reserva para perdas"
+              {...numero('reservaPct', '%')}
+              erro={erros.reservaPct}
+            />
             <CampoNumero
               rotulo="Margem"
               ajuda="Parte do preço que fica com você."
               {...numero('margemPct', '%')}
+              erro={erros.margemPct}
             />
-            <CampoNumero rotulo="Taxas e impostos" {...numero('taxasPct', '%')} />
+            <CampoNumero
+              rotulo="Taxas e impostos"
+              {...numero('taxasPct', '%')}
+              erro={erros.taxasPct}
+            />
           </div>
         )}
       </Bloco>
@@ -204,7 +235,7 @@ function Bloco({
         onChange={() => setEstado('')}
         onSubmit={async (e) => {
           e.preventDefault();
-          if (e.currentTarget.querySelector('[aria-invalid="true"]') && !falha)
+          if (e.currentTarget.querySelector('[data-ruim]'))
             return setFalha('Corrija os campos marcados.');
           setEstado('salvando');
           setFalha('');
@@ -428,6 +459,12 @@ function Fornecedores() {
               aoMudar={(bicoMm) => mudar({ bicoMm })}
             />
           </div>
+          {f.bicoMm !== 0.4 && (
+            <Aviso>
+              A conferência dos vasos foi feita para bico de 0,4 mm. Confirme a parede mínima com
+              quem imprime.
+            </Aviso>
+          )}
           <label className="flex min-h-11 items-center gap-3">
             <input
               type="checkbox"

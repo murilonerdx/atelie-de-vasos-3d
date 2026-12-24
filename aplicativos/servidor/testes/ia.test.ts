@@ -83,3 +83,16 @@ test('ajuste muda só o que foi pedido', async () => {
   expect(await mudou('quero com 14 cm de altura')).toEqual(['alturaMm']);
   expect(await mudou('blá blá')).toEqual([]);
 });
+
+test('medidas todas escritas ainda dão três opções diferentes', async () => {
+  const texto = 'vaso liso com 10 cm de altura, 10 cm de borda e 7 cm de base';
+  const { opcoes } = await criarOpcoes(null, texto, AREA_UTIL_PADRAO);
+  expect(new Set(opcoes.map((o) => JSON.stringify(o.vaso))).size).toBe(3);
+  for (const { vaso } of opcoes)
+    expect(vaso).toMatchObject({ alturaMm: 100, diametroTopoMm: 100, diametroBaseMm: 70 });
+});
+
+test('ajuste além do limite explica que não dá', async () => {
+  const r = await ajustar(null, 'mais alto', esquemaVaso.parse({ alturaMm: 240 }));
+  expect(r).toMatchObject({ mudou: false, observacao: expect.stringContaining('limite') });
+});

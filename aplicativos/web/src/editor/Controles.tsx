@@ -33,9 +33,10 @@ function Deslizante({
   const [texto, setTexto] = useState(virgula(valor));
   useEffect(() => setTexto(virgula(valor)), [valor]);
   const confirmar = () => {
+    if (texto === virgula(valor)) return; // passar pelo campo não muda nada
     const n = Number(texto.replace(',', '.'));
     if (texto.trim() === '' || !Number.isFinite(n)) return setTexto(virgula(valor));
-    const limitado = Math.min(max, Math.max(min, Math.round(n / passo) * passo));
+    const limitado = Math.min(max, Math.max(min, Math.round(n * 10) / 10));
     const limpo = Math.round(limitado * 10) / 10;
     setTexto(virgula(limpo));
     if (limpo !== valor) aoMudar(limpo);

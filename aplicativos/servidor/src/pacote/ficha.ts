@@ -133,6 +133,19 @@ export interface PecaFicha {
   arquivos: { vaso: string; pratinho: string | null };
 }
 
+/** Sugestões para o bico cadastrado. A conferência do vaso supõe 0,4 mm. */
+function ajustesDoBico(bico: number, parede: number) {
+  const linhas = Math.max(2, Math.floor(parede / bico));
+  const n = (x: number) => x.toFixed(2).replace('.', ',');
+  return [
+    `${mm(bico)} mm`,
+    `${n(bico * 0.375)} a ${n(bico * 0.5)} mm`,
+    bico === 0.4 ? '4 ou 5 linhas' : `${linhas} linhas ou mais`,
+    '5 camadas',
+    'De pé, com o fundo na mesa',
+  ];
+}
+
 export async function gerarFicha(dados: DadosPacote, pecas: PecaFicha[]) {
   const doc = await PDFDocument.create();
   doc.setTitle(`Ficha técnica ${dados.codigo} v${dados.versao}`);
@@ -244,7 +257,7 @@ export async function gerarFicha(dados: DadosPacote, pecas: PecaFicha[]) {
       [86, 86, 86, 86, 171],
       [
         ['Bico', 'Camada', 'Paredes', 'Fundo', 'Posição'],
-        ['0,4 mm', '0,15 a 0,20 mm', '4 ou 5 linhas', '5 camadas', 'De pé, com o fundo na mesa'],
+        ajustesDoBico(dados.bicoMm, vaso.paredeMm),
       ],
     );
     escrever(c, TEMPERATURA[item.material], M, y - 2, { tam: 9, cor: SUAVE });

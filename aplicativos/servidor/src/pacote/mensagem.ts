@@ -13,6 +13,7 @@ export interface DadosPacote {
   versao: number;
   data: Date;
   atelie: { nome: string; whatsapp: string };
+  bicoMm: number;
   itens: ItemPacote[];
 }
 

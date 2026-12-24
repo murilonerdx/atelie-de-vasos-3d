@@ -101,6 +101,12 @@ export function Hoje() {
             </BotaoLink>
           </Painel>
         ))}
+      {t?.backupAtrasado && (
+        <Aviso>
+          O backup automático está atrasado. Veja se há espaço no disco e se o programa ficou
+          ligado.
+        </Aviso>
+      )}
       {faltas.length > 0 && (
         <section className="flex flex-col gap-2">
           <h2 className="text-22">Falta configurar</h2>
@@ -493,6 +499,8 @@ export function PedidoDoArtesao() {
             disabled={!!ocupado || reprovado || !prazo || !total}
             onClick={() =>
               fazer('aprovar', async () => {
+                if (document.querySelector('[data-ruim]'))
+                  throw new Error('Corrija os custos marcados antes de aprovar.');
                 await api.enviar(`${rota}/aprovar`, {
                   prazo,
                   itens: p.itens.map((i) => ({
@@ -621,9 +629,9 @@ export function PedidoDoArtesao() {
             Apagar os dados do cliente?
           </h2>
           <p>
-            Nome, WhatsApp, endereço e observações são apagados para sempre, em todos os pedidos
-            desta pessoa. Os pedidos continuam, sem os dados pessoais. Cópias de segurança antigas
-            somem em até 14 dias.
+            Nome, WhatsApp, endereço e observações são apagados para sempre em todos os pedidos
+            deste WhatsApp: {p.pedidosDaPessoa.join(', ')}. Os pedidos continuam, sem os dados
+            pessoais. Cópias de segurança antigas somem em até 14 dias.
           </p>
           <div className="flex flex-wrap justify-end gap-2">
             <Botao onClick={() => apagar.current?.close()}>Voltar</Botao>
@@ -659,7 +667,7 @@ function Arquivos({
   baixar: (p: Pacote) => void;
 }) {
   const [atual, ...antigos] = p.pacotes;
-  const [copiado, setCopiado] = useState(false);
+  const [copiado, setCopiado] = useState('');
   return (
     <Painel className="flex flex-col gap-4">
       <h2 className="text-22">Arquivos para impressão</h2>
@@ -680,11 +688,15 @@ function Arquivos({
             )}
             <Botao
               onClick={async () => {
-                await navigator.clipboard.writeText(atual.mensagem);
-                setCopiado(true);
+                try {
+                  await navigator.clipboard.writeText(atual.mensagem);
+                  setCopiado('Mensagem copiada');
+                } catch {
+                  setCopiado('Não deu para copiar. Abra a mensagem abaixo e copie.');
+                }
               }}
             >
-              {copiado ? 'Mensagem copiada' : 'Copiar mensagem'}
+              {copiado || 'Copiar mensagem'}
             </Botao>
           </div>
           <details>
@@ -775,6 +787,11 @@ export function MeusVasos() {
             />
             <div>
               <h2 className="text-22">{v.nome}</h2>
+              {v.resultado === 'reprovado' && (
+                <p>
+                  <Selo resultado="reprovado">Precisa de ajuste e não aparece na vitrine</Selo>
+                </p>
+              )}
               <label className="flex min-h-11 items-center gap-3">
                 <input
                   type="checkbox"

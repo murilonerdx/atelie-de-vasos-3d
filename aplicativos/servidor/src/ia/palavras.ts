@@ -221,6 +221,9 @@ const NEGADAS: { re: RegExp; aplicar: (v: Vaso) => void }[] = [
   },
 ];
 
+const PERSONAGEM =
+  /\b(mickey|minnie|pikachu|pokemon|hello kitty|homem.aranha|batman|naruto|goku|baby yoda|grogu|stitch|mario|sonic|barbie|disney|marvel|bob esponja|minions?)\b/;
+
 const EH_VASO =
   /\b(vas\w+|pot\w*|cachepo|plant\w+|flor\w*|mudas?|jardineira|suculentas?|cactos?)\b/;
 
@@ -274,6 +277,7 @@ export function opcoesPorPalavras(texto: string): RespostaIA {
   const base = respeitarMedidas(vaso, medidas);
   const nome = juntar(nomes);
   const lisa = base.textura.tipo === 'lisa';
+  const reto = /\bret[oa]s?\b/.test(t);
   const variar = (descricao: string, muda: (v: Vaso) => void): OpcaoVaso => {
     const v = structuredClone(base);
     muda(v);
@@ -287,13 +291,15 @@ export function opcoesPorPalavras(texto: string): RespostaIA {
         v.diametroBaseMm = redondo(v.diametroBaseMm * 0.92);
         if (!lisa) v.textura.quantidade = redondo(v.textura.quantidade * 0.75);
       }),
-      variar(`${nome}, com o corpo mais cheio`, (v) => {
-        v.barrigaMm = v.barrigaMm < 0 ? v.barrigaMm - 4 : v.barrigaMm + 7;
+      variar(`${nome}, ${reto ? 'um pouco mais alto' : 'com o corpo mais cheio'}`, (v) => {
+        if (reto) v.alturaMm = redondo(v.alturaMm * 1.12);
+        else v.barrigaMm = v.barrigaMm < 0 ? v.barrigaMm - 4 : v.barrigaMm + 7;
         if (!lisa) v.textura.quantidade = redondo(v.textura.quantidade * 1.4);
       }),
     ],
-    observacao:
-      reconheceu || temMedida
+    observacao: PERSONAGEM.test(t)
+      ? 'Não copiamos personagens nem marcas. Fiz um vaso com uma forma geral.'
+      : reconheceu || temMedida
         ? ''
         : 'Usei um vaso clássico. Diga se quer alto, baixo, torcido ou liso.',
     origem: 'palavras',

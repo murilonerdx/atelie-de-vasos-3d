@@ -56,6 +56,18 @@ export function calcularPreco(custos: Custos): Preco {
 export const emReais = (centavos: number) =>
   (centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
+/**
+ * Número escrito à brasileira. Um ponto seguido de 1 ou 2 algarismos é decimal ("24.50");
+ * seguido de 3, é milhar ("1.250"). Devolve `null` se não for um número.
+ */
+export function lerNumero(texto: string): number | null {
+  let t = texto.trim();
+  if (!/^\d[\d.]*(,\d*)?$/.test(t)) return null;
+  t = t.includes(',') || !/^\d+\.\d{1,2}$/.test(t) ? t.replace(/\./g, '').replace(',', '.') : t;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+}
+
 /** Gramas por cm³. */
 export const DENSIDADE = { PLA: 1.24, PETG: 1.27, ASA: 1.07 } as const;
 export const pesoGramas = (volumeMm3: number, material: keyof typeof DENSIDADE) =>

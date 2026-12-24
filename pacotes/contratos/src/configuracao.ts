@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const esquemaCor = z.strictObject({
-  nome: z.string().trim().min(1).max(30),
+  nome: z.string().trim().min(1, 'Dê um nome para cada cor').max(30),
   hex: z.string().regex(/^#[0-9a-f]{6}$/i, 'Escolha uma cor'),
 });
 export type CorDisponivel = z.infer<typeof esquemaCor>;

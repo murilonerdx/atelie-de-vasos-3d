@@ -6,7 +6,7 @@ import {
   type esquemaNovoPedido,
   type Situacao,
 } from '@atelie/contratos';
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq, inArray, ne } from 'drizzle-orm';
 import type { z } from 'zod';
 import { clientes, eventos, itens, pacotes, pedidos } from '../banco/esquema.ts';
 import type { Banco, Conexao } from '../banco/index.ts';
@@ -122,17 +122,28 @@ export function aprovarPedido(db: Banco, id: string, dados: z.output<typeof esqu
   });
 }
 
+/** Cada pedido guarda seu cadastro; o WhatsApp é o que liga os pedidos de uma pessoa. */
+export function mesmaPessoa(db: Conexao, id: string) {
+  const c = db.select().from(clientes).where(eq(clientes.id, id)).get();
+  if (!c) throw naoEncontrado('Cliente');
+  return db
+    .select({ id: clientes.id })
+    .from(clientes)
+    .where(eq(clientes.whatsapp, c.whatsapp))
+    .all()
+    .map((x) => x.id);
+}
+
 /** LGPD: apaga nome, WhatsApp, endereço e textos livres. O histórico de vendas fica sem dono. */
 export function apagarCliente(db: Banco, id: string) {
   db.transaction((tx) => {
-    if (!tx.select().from(clientes).where(eq(clientes.id, id)).get())
-      throw naoEncontrado('Cliente');
+    const ids = mesmaPessoa(tx, id);
     const abertos = tx
       .select()
       .from(pedidos)
       .where(
         and(
-          eq(pedidos.clienteId, id),
+          inArray(pedidos.clienteId, ids),
           ne(pedidos.situacao, 'entregue'),
           ne(pedidos.situacao, 'cancelado'),
         ),
@@ -140,12 +151,12 @@ export function apagarCliente(db: Banco, id: string) {
       .all();
     if (abertos.length > 0)
       throw new ErroDeUso('Entregue ou cancele os pedidos abertos deste cliente antes.', 409);
-    for (const p of tx.select().from(pedidos).where(eq(pedidos.clienteId, id)).all())
+    for (const p of tx.select().from(pedidos).where(inArray(pedidos.clienteId, ids)).all())
       tx.update(eventos).set({ nota: '' }).where(eq(eventos.pedidoId, p.id)).run();
     tx.update(pedidos)
       .set({ observacoes: '', endereco: '' })
-      .where(eq(pedidos.clienteId, id))
+      .where(inArray(pedidos.clienteId, ids))
       .run();
-    tx.delete(clientes).where(eq(clientes.id, id)).run();
+    tx.delete(clientes).where(inArray(clientes.id, ids)).run();
   });
 }

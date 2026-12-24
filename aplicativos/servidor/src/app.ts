@@ -14,6 +14,8 @@ import { rotasPublicas } from './rotas/publicas.ts';
 
 export interface Opcoes {
   pastaDados: string;
+  /** Se informada, o painel avisa quando o backup atrasa. */
+  pastaBackups?: string;
   url: string;
   modelo?: Modelo | null;
   /** Pasta do site já construído. */
@@ -32,6 +34,7 @@ const esquemaInstalacao = z.strictObject({
 
 export async function criarApp({
   pastaDados,
+  pastaBackups,
   url,
   modelo = null,
   site,
@@ -44,7 +47,7 @@ export async function criarApp({
   const codigoInstalacao = randomBytes(6).toString('hex');
   const app = Fastify({
     logger: registrar && { level: 'warn' },
-    trustProxy: atrasDeProxy,
+    trustProxy: atrasDeProxy && ((_endereco, salto) => salto === 0), // só o proxy da frente diz o endereço
     bodyLimit: 64 * 1024,
   });
   if (limitarAcessos) await app.register(rateLimit, { global: false });
@@ -130,7 +133,7 @@ export async function criarApp({
       painel.addHook('onSend', async (_req, reply) => {
         reply.header('cache-control', 'no-store');
       });
-      rotasPainel(painel, db, pastaDados);
+      rotasPainel(painel, db, pastaDados, pastaBackups);
     },
     { prefix: '/api/painel' },
   );
@@ -149,7 +152,7 @@ export async function criarApp({
     });
   app.setNotFoundHandler((req, reply) => {
     // Endereços de tela são resolvidos no navegador.
-    if (comSite && req.method === 'GET' && !req.url.startsWith('/api/'))
+    if (comSite && req.method === 'GET' && !/^\/(api|assets)\//.test(req.url))
       return reply.sendFile('index.html');
     return reply.code(404).send({ mensagem: 'Endereço não encontrado.' });
   });

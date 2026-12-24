@@ -34,6 +34,8 @@ test('reconhece os tipos de chave e recusa o que é ambíguo', () => {
   expect(normalizarChavePix('11.222.333/0001-81')).toBe('11222333000181');
   expect(normalizarChavePix('+55 (11) 98765-4321')).toBe('+5511987654321');
   expect(normalizarChavePix('Nome@Exemplo.com')).toBe('nome@exemplo.com');
+  expect(normalizarChavePix('12.ABC.345/01DE-35')).toBe('12ABC34501DE35'); // CNPJ com letras
+  expect(normalizarChavePix('12.ABC.345/01DE-36')).toBeNull();
   expect(normalizarChavePix('11987654321')).toBeNull(); // celular sem +55
   expect(normalizarChavePix('')).toBeNull();
   expect(cpfValido('11111111111')).toBe(false);

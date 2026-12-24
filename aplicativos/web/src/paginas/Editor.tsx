@@ -12,6 +12,7 @@ import {
   Selo,
   TITULO_RESULTADO,
 } from '../componentes/basicos.tsx';
+import { LimiteDeErro } from '../componentes/limite.tsx';
 import { Cabecalho, useSessao } from '../componentes/moldura.tsx';
 import type { Visao } from '../editor/CenaVaso.tsx';
 import { useSecoes } from '../editor/Controles.tsx';
@@ -235,10 +236,40 @@ export function Editor() {
     <Botao
       onClick={() => setVisao((v) => ({ nome, vez: v.vez + 1 }))}
       aria-pressed={visao.nome === nome}
-      className="aria-pressed:border-texto aria-pressed:ring-2 aria-pressed:ring-texto max-sm:px-3"
+      className="aria-pressed:border-texto aria-pressed:ring-2 aria-pressed:ring-texto"
     >
       {texto}
     </Botao>
+  );
+  const controlesVista = (
+    <>
+      {webgl && (
+        <>
+          {botaoVisao('frente', 'Frente')}
+          {botaoVisao('cima', 'Cima')}
+          {botaoVisao('fundo', 'Fundo')}
+        </>
+      )}
+      <Botao
+        aria-pressed={cortado}
+        onClick={() => {
+          setCortado(!cortado);
+          if (!cortado) setVisao((v) => ({ nome: 'livre', vez: v.vez + 1 }));
+        }}
+        className="aria-pressed:border-texto aria-pressed:ring-2 aria-pressed:ring-texto"
+      >
+        Cortar ao meio
+      </Botao>
+      {webgl && (
+        <Botao
+          aria-pressed={companhia}
+          onClick={() => setCompanhia(!companhia)}
+          className="aria-pressed:border-texto aria-pressed:ring-2 aria-pressed:ring-texto"
+        >
+          Planta e régua
+        </Botao>
+      )}
+    </>
   );
   const historico = (
     <div className="flex gap-2">
@@ -284,23 +315,25 @@ export function Editor() {
               </Aviso>
             </div>
           ) : webgl ? (
-            <Suspense fallback={null}>
-              {montagem ? (
-                <CenaVaso
-                  key={visao.vez}
-                  montagem={montagem}
-                  vaso={montado}
-                  cor={hex}
-                  visao={visao.nome}
-                  cortado={cortado}
-                  companhia={companhia}
-                />
-              ) : (
-                <p role="status" className="grid h-full place-items-center text-18 text-suave">
-                  Desenhando o vaso…
-                </p>
-              )}
-            </Suspense>
+            <LimiteDeErro reserva={<VistaSem3D hex={hex} cortado={cortado} />}>
+              <Suspense fallback={null}>
+                {montagem ? (
+                  <CenaVaso
+                    key={visao.vez}
+                    montagem={montagem}
+                    vaso={montado}
+                    cor={hex}
+                    visao={visao.nome}
+                    cortado={cortado}
+                    companhia={companhia}
+                  />
+                ) : (
+                  <p role="status" className="grid h-full place-items-center text-18 text-suave">
+                    Desenhando o vaso…
+                  </p>
+                )}
+              </Suspense>
+            </LimiteDeErro>
           ) : (
             <VistaSem3D hex={hex} cortado={cortado} />
           )}
@@ -312,34 +345,18 @@ export function Editor() {
             </p>
           )}
           <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-2 p-2 sm:px-6 sm:py-4">
-            <div className="flex flex-wrap gap-2">
-              {webgl && largo && (
-                <>
-                  {botaoVisao('frente', 'Frente')}
-                  {botaoVisao('cima', 'Cima')}
-                  {botaoVisao('fundo', 'Fundo')}
-                </>
-              )}
-              <Botao
-                aria-pressed={cortado}
-                onClick={() => {
-                  setCortado(!cortado);
-                  if (!cortado) setVisao((v) => ({ nome: 'livre', vez: v.vez + 1 }));
-                }}
-                className="aria-pressed:border-texto aria-pressed:ring-2 aria-pressed:ring-texto max-sm:px-3"
-              >
-                Cortar ao meio
-              </Botao>
-              {webgl && largo && (
-                <Botao
-                  aria-pressed={companhia}
-                  onClick={() => setCompanhia(!companhia)}
-                  className="aria-pressed:border-texto aria-pressed:ring-2 aria-pressed:ring-texto"
-                >
-                  Planta e régua
-                </Botao>
-              )}
-            </div>
+            {largo || !webgl ? (
+              <div className="flex flex-wrap gap-2">{controlesVista}</div>
+            ) : (
+              <details className="relative">
+                <summary className="flex min-h-11 list-none items-center rounded-campo border border-campo bg-superficie px-4">
+                  Ver
+                </summary>
+                <div className="absolute bottom-13 left-0 z-20 flex w-48 flex-col gap-2 rounded-painel bg-superficie p-3 shadow-flutua">
+                  {controlesVista}
+                </div>
+              </details>
+            )}
             {historico}
           </div>
         </section>

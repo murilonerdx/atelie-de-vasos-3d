@@ -5,6 +5,7 @@ import {
   calcularPreco,
   esquemaMudancaConfiguracoes,
   esquemaNovoPedido,
+  lerNumero,
   limitarVaso,
 } from '../src/index.ts';
 
@@ -58,4 +59,19 @@ test('configurações recusam chave desconhecida', () => {
 test('valores exagerados da IA voltam para a faixa', () => {
   const v = limitarVaso({ alturaMm: 900, textura: { tipo: 'ondas', quantidade: 3.7 } });
   expect(v).toMatchObject({ alturaMm: 240, textura: { quantidade: 4, profundidadeMm: 2.5 } });
+});
+
+test('lê números escritos com vírgula ou com ponto', () => {
+  const casos: [string, number | null][] = [
+    ['24,50', 24.5],
+    ['24.50', 24.5],
+    ['7.5', 7.5],
+    ['1.250', 1250],
+    ['1.250,90', 1250.9],
+    ['24', 24],
+    ['', null],
+    ['abc', null],
+    ['-3', null],
+  ];
+  for (const [t, n] of casos) expect([t, lerNumero(t)]).toEqual([t, n]);
 });

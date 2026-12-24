@@ -33,7 +33,10 @@ test('cria um vaso, corta ao meio, desfaz e pede', async ({ page }) => {
   await deslizante.press('ArrowRight');
   await expect(altura).toHaveValue('141');
 
+  const ver = page.locator('summary', { hasText: 'Ver' });
+  if (await ver.count()) await ver.click();
   await page.getByRole('button', { name: 'Cortar ao meio' }).click();
+  if (await ver.count()) await ver.click();
   await page.waitForTimeout(1200);
   await foto(page, 'editor-cortado', false);
 

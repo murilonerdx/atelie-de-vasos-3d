@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 import { Navigate, NavLink, useLocation, useNavigate } from 'react-router';
 import { create } from 'zustand';
-import { api, type Loja } from '../api.ts';
+import { api, type Loja, sessao } from '../api.ts';
 import { Botao, Carregando, Falha } from './basicos.tsx';
 
 interface Sessao {
@@ -27,6 +27,8 @@ export const useSessao = create<Sessao>((set) => ({
     }
   },
 }));
+
+sessao.aoVencer = () => useSessao.setState({ dono: false });
 
 const LINK = ({ isActive }: { isActive: boolean }) =>
   `inline-flex min-h-11 items-center px-1.5 underline-offset-8 sm:px-2 decoration-2 ${isActive ? 'underline font-semibold' : 'hover:underline'}`;

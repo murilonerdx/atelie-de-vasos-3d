@@ -14,9 +14,10 @@ import {
   type Vaso,
   VERSAO_ESQUEMA_VASO,
 } from '@atelie/contratos';
-import { and, asc, desc, eq, max, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, max, ne } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { backupAtrasado } from '../backup.ts';
 import {
   clientes,
   eventos,
@@ -42,18 +43,26 @@ import {
   aprovarPedido,
   buscarPedido,
   gerarCodigo,
+  mesmaPessoa,
   mudarSituacao,
 } from '../servicos/pedidos.ts';
 
 type ComId = { Params: { id: string } };
 
 /** Todas estas rotas passam antes pela conferência de login, em app.ts. */
-export function rotasPainel(app: FastifyInstance, db: Banco, pastaDados: string) {
+export function rotasPainel(
+  app: FastifyInstance,
+  db: Banco,
+  pastaDados: string,
+  pastaBackups?: string,
+) {
   const pastaPacotes = join(pastaDados, 'pacotes');
   const atelie = () => {
     const { nomeAtelie, whatsapp } = lerConfiguracoes(db).valores;
     return { nome: nomeAtelie, whatsapp };
   };
+
+  const bico = () => fornecedorPadrao(db)?.bicoMm ?? 0.4;
 
   // --- Hoje
   app.get('/tarefas', async () => {
@@ -77,6 +86,7 @@ export function rotasPainel(app: FastifyInstance, db: Banco, pastaDados: string)
         semPix: !valores.pixChave,
         semFornecedor: !fornecedorPadrao(db),
       },
+      backupAtrasado: pastaBackups !== undefined && backupAtrasado(pastaBackups),
     };
   });
 
@@ -108,6 +118,15 @@ export function rotasPainel(app: FastifyInstance, db: Banco, pastaDados: string)
       cliente: pedido.clienteId
         ? db.select().from(clientes).where(eq(clientes.id, pedido.clienteId)).get()
         : null,
+      /** Códigos de todos os pedidos da mesma pessoa, para o aviso de apagar dados. */
+      pedidosDaPessoa: pedido.clienteId
+        ? db
+            .select({ codigo: pedidos.codigo })
+            .from(pedidos)
+            .where(inArray(pedidos.clienteId, mesmaPessoa(db, pedido.clienteId)))
+            .all()
+            .map((x) => x.codigo)
+        : [],
       itens: db
         .select()
         .from(itens)
@@ -161,10 +180,16 @@ export function rotasPainel(app: FastifyInstance, db: Banco, pastaDados: string)
     return { ok: true };
   });
 
-  app.post<ComId>('/pedidos/:id/pacote', async (req) => {
-    const pedido = buscarPedido(db, req.params.id);
+  /** Um pacote por vez: duas abas não podem disputar o mesmo número de versão. */
+  let filaPacotes: Promise<unknown> = Promise.resolve();
+  const podeGerar = (id: string) => {
+    const pedido = buscarPedido(db, id);
     if (['novo', 'em_analise', 'cancelado'].includes(pedido.situacao))
       throw new ErroDeUso('Aprove o pedido antes de gerar os arquivos.', 409);
+    return pedido;
+  };
+  const novoPacote = async (id: string) => {
+    const pedido = podeGerar(id);
     const lista = db.select().from(itens).where(eq(itens.pedidoId, pedido.id)).all();
     const anterior = db
       .select({ v: max(pacotes.versao) })
@@ -178,10 +203,12 @@ export function rotasPainel(app: FastifyInstance, db: Banco, pastaDados: string)
         versao,
         data: new Date(),
         atelie: atelie(),
+        bicoMm: bico(),
         itens: lista.map((i) => ({ ...i, vaso: i.parametros })),
       },
       areaUtil(db),
     );
+    podeGerar(id); // pode ter sido cancelado enquanto os arquivos eram feitos
     mkdirSync(pastaPacotes, { recursive: true });
     writeFileSync(join(pastaPacotes, p.nome), p.zip);
     return db
@@ -195,6 +222,11 @@ export function rotasPainel(app: FastifyInstance, db: Banco, pastaDados: string)
       })
       .returning()
       .get();
+  };
+  app.post<ComId>('/pedidos/:id/pacote', async (req) => {
+    const este = filaPacotes.then(() => novoPacote(req.params.id));
+    filaPacotes = este.catch(() => {});
+    return este;
   });
 
   app.get<ComId>('/pacotes/:id/arquivo', async (req, reply) => {
@@ -217,6 +249,7 @@ export function rotasPainel(app: FastifyInstance, db: Banco, pastaDados: string)
         versao: 1,
         data: new Date(),
         atelie: atelie(),
+        bicoMm: bico(),
         itens: [{ ...item, corHex }],
       },
       areaUtil(db),
@@ -241,7 +274,14 @@ export function rotasPainel(app: FastifyInstance, db: Banco, pastaDados: string)
   app.post('/calcular', async (req) => calcularPreco(esquemaCustos.parse(req.body)));
 
   // --- Vasos salvos
-  app.get('/vasos', async () => db.select().from(vasos).orderBy(desc(vasos.criadoEm)).all());
+  app.get('/vasos', async () =>
+    db
+      .select()
+      .from(vasos)
+      .orderBy(desc(vasos.criadoEm))
+      .all()
+      .map((v) => ({ ...v, resultado: resumir(v.parametros, areaUtil(db)).resultado })),
+  );
 
   const linhaVaso = (body: unknown) => {
     const v = esquemaVasoSalvo.parse(body);
@@ -323,11 +363,10 @@ export function rotasPainel(app: FastifyInstance, db: Banco, pastaDados: string)
 
   // --- Dados do cliente (LGPD)
   app.get<ComId>('/clientes/:id/exportar', async (req, reply) => {
-    const cliente = db.select().from(clientes).where(eq(clientes.id, req.params.id)).get();
-    if (!cliente) throw naoEncontrado('Cliente');
-    const lista = db.select().from(pedidos).where(eq(pedidos.clienteId, cliente.id)).all();
+    const ids = mesmaPessoa(db, req.params.id);
+    const lista = db.select().from(pedidos).where(inArray(pedidos.clienteId, ids)).all();
     const dados = {
-      cliente,
+      cadastros: db.select().from(clientes).where(inArray(clientes.id, ids)).all(),
       pedidos: lista.map((p) => ({
         ...p,
         itens: db

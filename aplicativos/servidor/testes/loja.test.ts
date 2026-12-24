@@ -247,18 +247,57 @@ describe('pedido', () => {
     expect((await mudar(id, 'cancelado', 'Peça quebrou')).codigo).toBe(200);
   });
 
-  test('exporta e apaga os dados do cliente', async () => {
+  test('exporta e apaga os dados do cliente em todos os pedidos dele', async () => {
     await loja.entrar();
     await comprar();
-    const { id } = (await loja.pedir('GET', '/api/painel/pedidos')).corpo[0];
+    await comprar({ whatsapp: '+55 81 99876-5432' });
+    const [{ id }, outro] = (await loja.pedir('GET', '/api/painel/pedidos')).corpo;
+    await mudar(outro.id, 'cancelado');
     const { clienteId } = (await loja.pedir('GET', `/api/painel/pedidos/${id}`)).corpo;
     const exp = (await loja.pedir('GET', `/api/painel/clientes/${clienteId}/exportar`)).corpo;
-    expect(exp.cliente.nome).toBe(cliente.nome);
+    expect(exp.cadastros[0].nome).toBe(cliente.nome);
+    expect(exp.pedidos).toHaveLength(2);
     expect((await loja.pedir('DELETE', `/api/painel/clientes/${clienteId}`)).codigo).toBe(409);
     await mudar(id, 'cancelado');
     expect((await loja.pedir('DELETE', `/api/painel/clientes/${clienteId}`)).codigo).toBe(200);
-    const p = JSON.stringify((await loja.pedir('GET', `/api/painel/pedidos/${id}`)).corpo);
+    const ver = async (i: string) =>
+      JSON.stringify((await loja.pedir('GET', `/api/painel/pedidos/${i}`)).corpo);
+    const p = (await ver(id)) + (await ver(outro.id));
     for (const x of ['Marilda', '99876', 'Acácias', 'Benedita']) expect(p).not.toContain(x);
+  });
+});
+
+test('duas gerações ao mesmo tempo criam duas versões', async () => {
+  await loja.entrar();
+  await comprar();
+  const { id } = (await loja.pedir('GET', '/api/painel/pedidos')).corpo[0];
+  await aprovar(id, 9000);
+  const gerar = () => loja.pedir('POST', `/api/painel/pedidos/${id}/pacote`);
+  const [a, b] = await Promise.all([gerar(), gerar()]);
+  expect([a.corpo.versao, b.corpo.versao].sort()).toEqual([1, 2]);
+});
+
+test('vitrine esconde o vaso que deixou de caber na impressora', async () => {
+  await loja.entrar();
+  await loja.pedir('POST', '/api/painel/vasos', { nome: 'V', parametros: {}, publicado: true });
+  expect((await loja.pedir('GET', '/api/vitrine')).corpo).toHaveLength(1);
+  await loja.pedir('POST', '/api/painel/fornecedores', {
+    nome: 'Pequena',
+    whatsapp: '',
+    areaUtil: { larguraMm: 90, profundidadeMm: 90, alturaMm: 90 },
+    materiais: ['PETG'],
+    bicoMm: 0.4,
+  });
+  expect((await loja.pedir('GET', '/api/vitrine')).corpo).toHaveLength(0);
+  expect((await loja.pedir('GET', '/api/painel/vasos')).corpo[0].resultado).toBe('reprovado');
+});
+
+test('mensagens de limite são em português simples', async () => {
+  await loja.entrar();
+  const r = await loja.pedir('PUT', '/api/painel/configuracoes', { margemPct: 120 });
+  expect(r.corpo).toMatchObject({
+    mensagem: 'Use 99 ou menos.',
+    campos: { margemPct: 'Use 99 ou menos.' },
   });
 });
 

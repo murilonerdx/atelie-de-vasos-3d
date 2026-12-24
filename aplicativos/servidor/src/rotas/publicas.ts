@@ -62,19 +62,23 @@ export function rotasPublicas(app: FastifyInstance, db: Banco, modelo: Modelo | 
     const material = materiaisDisponiveis(db).includes('PETG')
       ? 'PETG'
       : materiaisDisponiveis(db)[0];
-    return db
-      .select()
-      .from(vasos)
-      .where(eq(vasos.publicado, true))
-      .orderBy(asc(vasos.criadoEm))
-      .all()
-      .map((v) => ({
-        id: v.id,
-        nome: v.nome,
-        cor: v.cor,
-        vaso: v.parametros,
-        precoCentavos: precoPublico(db, v.parametros, material as Material),
-      }));
+    return (
+      db
+        .select()
+        .from(vasos)
+        .where(eq(vasos.publicado, true))
+        .orderBy(asc(vasos.criadoEm))
+        .all()
+        // Uma impressora menor pode reprovar um vaso já publicado.
+        .filter((v) => resumir(v.parametros, areaUtil(db)).resultado !== 'reprovado')
+        .map((v) => ({
+          id: v.id,
+          nome: v.nome,
+          cor: v.cor,
+          vaso: v.parametros,
+          precoCentavos: precoPublico(db, v.parametros, material as Material),
+        }))
+    );
   });
 
   app.get<{ Params: { id: string } }>('/api/vitrine/:id/imagem.png', async (req, reply) => {
@@ -87,7 +91,7 @@ export function rotasPublicas(app: FastifyInstance, db: Banco, modelo: Modelo | 
   });
 
   const esquemaPreco = z.strictObject({ vaso: esquemaVaso, material: esquemaMaterial });
-  app.post('/api/preco', limite(90), async (req) => {
+  app.post('/api/preco', limite(40), async (req) => {
     const { vaso, material } = esquemaPreco.parse(req.body);
     return { precoCentavos: precoPublico(db, vaso, material) };
   });

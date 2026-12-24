@@ -136,13 +136,14 @@ function Camera({
   // Muda a distância só quando o tamanho muda bastante, para o vaso não "pular" ao arrastar.
   const abertura = Math.tan((14 * Math.PI) / 180);
   // Em cima e embaixo ficam textos e botões: a peça usa a parte livre do meio.
-  const livre = Math.max(0.5, 1 - 130 / size.height);
+  const livre = Math.max(0.5, 1 - 100 / size.height);
   const vertical =
     visao === 'cima' || visao === 'fundo'
       ? raio * 1.15
       : altura / 2 + raio * (visao === 'livre' ? 0.42 : 0.05);
   const distancia =
-    Math.max(vertical / livre, (largura * 1.08) / (size.width / size.height)) / abertura + raio;
+    Math.max(vertical / livre, (largura * 1.08) / (size.width / size.height)) / abertura +
+    raio * 0.6;
   const faixa = Math.ceil(distancia / 40) * 40;
   const meio = altura / 2;
 
