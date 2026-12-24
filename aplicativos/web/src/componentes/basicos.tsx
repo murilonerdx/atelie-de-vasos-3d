@@ -17,7 +17,7 @@ const ESTILO_BOTAO = {
     'border border-reprovado text-reprovado bg-superficie hover:bg-reprovado hover:text-white',
 };
 const BASE_BOTAO =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-campo px-4 py-2 text-16 text-center disabled:opacity-50';
+  'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-campo px-4 py-2 text-16 text-center disabled:opacity-50';
 type TipoBotao = keyof typeof ESTILO_BOTAO;
 
 export const Botao = ({

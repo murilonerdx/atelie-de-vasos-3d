@@ -227,7 +227,9 @@ function Bloco({
           {estado === 'salvo' && <Aviso tipo="aprovado">Salvo.</Aviso>}
         </div>
         <Botao type="submit" disabled={estado === 'salvando'} className="self-start">
-          {estado === 'salvando' ? 'Salvando…' : `Salvar ${titulo.toLowerCase()}`}
+          {estado === 'salvando'
+            ? 'Salvando…'
+            : `Salvar ${titulo.replace(/^(Custos|Cores|Seu)/, (x) => x.toLowerCase())}`}
         </Botao>
       </form>
     </Painel>

@@ -70,7 +70,7 @@ export function imagemMontada(vaso: Vaso, hex: string, area: AreaUtil) {
       { malha: pecas.vaso, cor, z },
       ...(pecas.pratinho ? [{ malha: pecas.pratinho, cor }] : []),
     ];
-    return Buffer.from(codificarPNG(desenhar(lista, { largura: 600, altura: 600 })));
+    return Buffer.from(codificarPNG(desenhar(lista, { largura: 720, altura: 560 })));
   });
 }
 

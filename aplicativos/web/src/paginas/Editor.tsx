@@ -58,7 +58,7 @@ function VistaSem3D({ hex, cortado }: { hex: string; cortado: boolean }) {
   }, [vaso, hex, cortado]);
   useEffect(() => () => URL.revokeObjectURL(url), [url]);
   return (
-    <div className="flex h-full flex-col items-center justify-center p-2">
+    <div className="flex h-full flex-col items-center justify-center px-4 pt-14 pb-16 text-center sm:pb-20">
       {url && <img src={url} alt="Seu vaso visto de frente" className="min-h-0 flex-1" />}
       <p className="text-14 text-suave">
         Este aparelho não mostra 3D. A imagem acompanha as mudanças.

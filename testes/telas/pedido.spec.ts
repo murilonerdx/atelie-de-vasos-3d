@@ -122,7 +122,7 @@ test('salva um vaso, publica e muda as configurações', async ({ page }, info) 
   await page.getByRole('button', { name: 'Salvar custos e preço' }).click();
   await expect(page.getByText('Salvo.')).toBeVisible();
   await page.getByLabel('Chave Pix').fill('11987654321');
-  await page.getByRole('button', { name: 'Salvar pix' }).click();
+  await page.getByRole('button', { name: 'Salvar Pix' }).click();
   await expect(page.getByRole('alert')).toBeVisible();
   await page.getByRole('button', { name: 'Cadastrar quem imprime' }).click();
   await foto(page, 'configuracoes');

@@ -224,7 +224,7 @@ function ItemDoPedido({
           <Selo resultado={item.resultado}>{TITULO_RESULTADO[item.resultado]}</Selo>
           <Botao
             tipo="simples"
-            className="px-0"
+            className="px-0!"
             onClick={() => {
               useEditor.getState().abrir({ vaso: v, cor: item.cor });
               ir('/criar');

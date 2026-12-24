@@ -118,12 +118,32 @@ function Regua({ alturaMm, x }: { alturaMm: number; x: number }) {
   );
 }
 
-function Camera({ raio, altura, visao }: { raio: number; altura: number; visao: Visao }) {
+function Camera({
+  raio,
+  largura,
+  altura,
+  visao,
+}: {
+  raio: number;
+  /** Metade da largura do que aparece, contando a régua. */
+  largura: number;
+  altura: number;
+  visao: Visao;
+}) {
   const { camera, size, invalidate } = useThree();
   const controles = useRef<Controles>(null);
   const [girando, setGirando] = useState(() => !semMovimento());
   // Muda a distância só quando o tamanho muda bastante, para o vaso não "pular" ao arrastar.
-  const faixa = Math.ceil(Math.max(altura * 0.62, raio * 1.25) / 12) * 12;
+  const abertura = Math.tan((14 * Math.PI) / 180);
+  // Em cima e embaixo ficam textos e botões: a peça usa a parte livre do meio.
+  const livre = Math.max(0.5, 1 - 130 / size.height);
+  const vertical =
+    visao === 'cima' || visao === 'fundo'
+      ? raio * 1.15
+      : altura / 2 + raio * (visao === 'livre' ? 0.42 : 0.05);
+  const distancia =
+    Math.max(vertical / livre, (largura * 1.08) / (size.width / size.height)) / abertura + raio;
+  const faixa = Math.ceil(distancia / 40) * 40;
   const meio = altura / 2;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a altura exata não deve mover a câmera
@@ -131,9 +151,8 @@ function Camera({ raio, altura, visao }: { raio: number; altura: number; visao: 
     const c = controles.current;
     if (!c) return;
     const d = new Vector3(...DIRECOES[visao]).normalize();
-    const aberto = Math.min(1, size.width / size.height);
     c.target.set(0, 0, meio);
-    camera.position.copy(d.multiplyScalar((faixa * 3.6) / aberto ** 0.85)).add(c.target);
+    camera.position.copy(d.multiplyScalar(faixa)).add(c.target);
     c.update();
     invalidate();
   }, [visao, faixa, size.width, size.height, camera, invalidate]);
@@ -189,14 +208,15 @@ export default function CenaVaso({
         intensity={2.1}
         color="#fff4e2"
         castShadow
-        shadow-mapSize={[1024, 1024]}
+        shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-220}
         shadow-camera-right={220}
         shadow-camera-top={260}
         shadow-camera-bottom={-220}
         shadow-camera-far={1200}
         shadow-bias={-0.0006}
-        shadow-normalBias={0.6}
+        shadow-normalBias={1.5}
+        shadow-radius={5}
       />
       {montagem.vaso && <Peca superficie={montagem.vaso} cor={cor} z={z} />}
       {montagem.pratinho && <Peca superficie={montagem.pratinho} cor={cor} />}
@@ -215,7 +235,7 @@ export default function CenaVaso({
           <shadowMaterial opacity={0.2} />
         </mesh>
       )}
-      <Camera raio={raio} altura={topo} visao={visao} />
+      <Camera raio={raio} largura={acompanhado ? raio + 34 : raio} altura={topo} visao={visao} />
     </Canvas>
   );
 }
