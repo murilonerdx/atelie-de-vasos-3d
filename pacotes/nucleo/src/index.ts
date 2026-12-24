@@ -1,7 +1,10 @@
 export * from './conferencia.ts';
+export { alturaDoCorpo } from './corpos.ts';
 export * from './desenhar.ts';
+export { LETRAS_DISPONIVEIS } from './enfeites.ts';
 export * from './exportar.ts';
 export * from './medir.ts';
 export { carregarMotor, type Malha, type Motor } from './motor.ts';
 export * from './pecas.ts';
 export * from './perfil.ts';
+export * from './tracar.ts';

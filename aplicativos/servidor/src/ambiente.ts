@@ -11,5 +11,6 @@ export const ambiente = {
   pastaBackups: resolve(process.env.PASTA_BACKUPS ?? `${RAIZ}/backups`),
   site: resolve(RAIZ, 'aplicativos/web/dist'),
   atrasDeProxy: process.env.ATRAS_DE_PROXY === '1',
-  semIA: process.env.SEM_IA === '1',
+  /** IA local só quando a pessoa liga: ela pesa muito em computador comum. */
+  comOllama: !!process.env.OLLAMA_URL,
 };

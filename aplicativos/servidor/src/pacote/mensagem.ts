@@ -1,4 +1,4 @@
-import type { Material, Vaso } from '@atelie/contratos';
+import { type Material, temPratinho, type Vaso } from '@atelie/contratos';
 import type { Medidas } from '@atelie/nucleo';
 
 export interface ItemPacote {
@@ -29,7 +29,7 @@ export function mensagemFornecedor(d: DadosPacote, medidas: Medidas[]) {
   const pecas = d.itens.map((i, n) => {
     const c = (medidas[n] as Medidas).vaso;
     const titulo = d.itens.length > 1 ? `Item ${n + 1}\n` : '';
-    const pratinhos = i.vaso.pratinho ? ` e ${i.quantidade} pratinho(s)` : '';
+    const pratinhos = temPratinho(i.vaso) ? ` e ${i.quantidade} pratinho(s)` : '';
     return `${titulo}Peças: ${i.quantidade} vaso(s)${pratinhos}
 Material: ${i.material}   Cor: ${i.cor}
 Tamanho do vaso: ${mm(c.larguraMm)} x ${mm(c.profundidadeMm)} x ${mm(c.alturaMm)} mm`;

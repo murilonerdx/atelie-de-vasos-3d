@@ -1,4 +1,14 @@
-import { emReais, esquemaNovoPedido, NOME_SITUACAO, type Situacao } from '@atelie/contratos';
+import {
+  aplicarModelo,
+  emReais,
+  esquemaNovoPedido,
+  esquemaVaso,
+  MODELOS,
+  type Modelo,
+  NOME_SITUACAO,
+  type Situacao,
+  temPratinho,
+} from '@atelie/contratos';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import {
@@ -34,27 +44,55 @@ export function Vitrine() {
     useEditor.getState().abrir({ vaso: v.vaso, cor: v.cor });
     ir('/criar');
   };
+  const usarModelo = (m: Modelo) => {
+    useEditor.getState().abrir({ vaso: aplicarModelo(m, esquemaVaso.parse({})) });
+    ir('/criar');
+  };
   return (
     <Pagina titulo="Um vaso do seu jeito" larga>
-      <div className="flex flex-col items-start gap-4">
-        <p className="max-w-prose text-18">
-          Escolha o tamanho, a forma e a textura. Você vê o vaso em 3D enquanto cria, e nós cuidamos
-          da impressão e do acabamento.
-        </p>
-        <BotaoLink para="/criar" tipo="principal">
-          Criar meu vaso
-        </BotaoLink>
+      <div className="grid items-center gap-6 md:grid-cols-2">
+        <div className="flex flex-col items-start gap-5">
+          <p className="max-w-prose text-18">
+            Escolha um modelo, coloque o nome ou a sua logo e veja o vaso em 3D na hora. Nós
+            cuidamos da impressão e do acabamento.
+          </p>
+          <BotaoLink para="/criar" tipo="principal">
+            Criar meu vaso
+          </BotaoLink>
+        </div>
+        <div aria-hidden="true" className="flex items-end justify-center">
+          <img src="/modelos/coelhinho.png" alt="" className="-mr-[8%] w-[34%]" />
+          <img src="/modelos/gatinho.png" alt="" className="z-10 w-[46%]" />
+          <img src="/modelos/estrela.png" alt="" className="-ml-[8%] w-[34%]" />
+        </div>
       </div>
+      <section className="flex flex-col gap-4">
+        <h2 className="text-28">Comece por um modelo</h2>
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {MODELOS.map((m) => (
+            <li key={m.id}>
+              <button
+                type="button"
+                onClick={() => usarModelo(m)}
+                className="group flex h-full w-full flex-col items-center gap-1 rounded-painel bg-superficie p-3 font-semibold transition-shadow hover:shadow-flutua"
+              >
+                <img
+                  src={`/modelos/${m.id}.png`}
+                  alt=""
+                  loading="lazy"
+                  className="aspect-square w-full object-contain transition-transform group-hover:scale-105"
+                />
+                {m.nome}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
       {carregando && <Carregando texto="Buscando os vasos…" />}
       {erro && <Falha mensagem={erro.message} tentar={buscar} />}
-      {dados?.length === 0 && (
-        <p className="py-6 text-suave">
-          Ainda não há vasos prontos aqui. Comece um do zero: leva poucos minutos.
-        </p>
-      )}
       {!!dados?.length && (
         <section className="flex flex-col gap-4">
-          <h2 className="text-22">Ou comece por um destes</h2>
+          <h2 className="text-22">Prontos do ateliê</h2>
           <ul className="flex flex-col">
             {dados.map((v) => (
               <li
@@ -157,7 +195,7 @@ export function Pedir() {
           </p>
           <p className="text-suave">
             {cor}, {material}
-            {vaso.pratinho ? ', com pratinho' : ''}
+            {temPratinho(vaso) ? ', com pratinho' : ''}
           </p>
           <p className="font-semibold">
             {preco ? `${emReais(preco)} cada` : 'Preço a combinar com o ateliê'}

@@ -111,7 +111,7 @@ export function Editor() {
   const [visao, setVisao] = useState<{ nome: Visao; vez: number }>({ nome: 'livre', vez: 0 });
   const [cortado, setCortado] = useState(false);
   const [companhia, setCompanhia] = useState(true);
-  const [aba, setAba] = useState('tamanho');
+  const [aba, setAba] = useState('modelo');
   const [verProblemas, setVerProblemas] = useState(false);
   const [corrigindo, setCorrigindo] = useState(false);
   const [recado, setRecado] = useState('');
@@ -130,7 +130,23 @@ export function Editor() {
       : materiais.includes('PETG')
         ? 'PETG'
         : (materiais[0] ?? 'PETG');
-  const secoes = useSecoes(cores, materiais);
+  const olhar = (nome: Visao) => setVisao((v) => ({ nome, vez: v.vez + 1 }));
+  const secoes = useSecoes(cores, materiais, olhar);
+  const detalhes = secoes.filter((s) => s.detalhe);
+  const abas = [
+    ...secoes.filter((s) => !s.detalhe),
+    {
+      id: 'detalhes',
+      nome: 'Detalhes',
+      conteudo: detalhes.map((s) => (
+        <section key={s.id} className="flex flex-col gap-3 border-b border-linha pb-4">
+          <h2 className="text-18">{s.nome}</h2>
+          {s.conteudo}
+        </section>
+      )),
+    },
+    { id: 'descrever', nome: 'Descrever', conteudo: <Descrever hex={hex} /> },
+  ];
 
   useEffect(() => {
     document.title = `Criar vaso | ${loja?.nome ?? 'Ateliê de Vasos'}`;
@@ -234,7 +250,7 @@ export function Editor() {
 
   const botaoVisao = (nome: Visao, texto: string) => (
     <Botao
-      onClick={() => setVisao((v) => ({ nome, vez: v.vez + 1 }))}
+      onClick={() => olhar(nome)}
       aria-pressed={visao.nome === nome}
       className="aria-pressed:border-texto aria-pressed:ring-2 aria-pressed:ring-texto"
     >
@@ -246,6 +262,7 @@ export function Editor() {
       {webgl && (
         <>
           {botaoVisao('frente', 'Frente')}
+          {botaoVisao('atras', 'Atrás')}
           {botaoVisao('cima', 'Cima')}
           {botaoVisao('fundo', 'Fundo')}
         </>
@@ -254,7 +271,7 @@ export function Editor() {
         aria-pressed={cortado}
         onClick={() => {
           setCortado(!cortado);
-          if (!cortado) setVisao((v) => ({ nome: 'livre', vez: v.vez + 1 }));
+          if (!cortado) olhar('livre');
         }}
         className="aria-pressed:border-texto aria-pressed:ring-2 aria-pressed:ring-texto"
       >
@@ -387,7 +404,7 @@ export function Editor() {
                 aria-label="Ajustes do vaso"
                 className="-mx-4 flex flex-wrap border-b border-linha px-2"
               >
-                {[...secoes, { id: 'descrever', nome: 'Descrever' }].map((s) => (
+                {abas.map((s) => (
                   <button
                     key={s.id}
                     type="button"
@@ -408,11 +425,7 @@ export function Editor() {
                 aria-labelledby={`aba-${aba}`}
                 className="flex flex-col gap-3"
               >
-                {aba === 'descrever' ? (
-                  <Descrever hex={hex} />
-                ) : (
-                  secoes.find((s) => s.id === aba)?.conteudo
-                )}
+                {abas.find((s) => s.id === aba)?.conteudo}
               </div>
             </>
           )}

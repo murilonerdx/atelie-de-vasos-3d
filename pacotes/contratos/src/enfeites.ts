@@ -1,0 +1,107 @@
+import { z } from 'zod';
+
+/** Contorno do vaso visto de cima. */
+export const FORMATOS = {
+  redondo: 'Redondo',
+  quadrado: 'Quadrado',
+  hexagonal: 'Hexagonal',
+  flor: 'Flor',
+  estrela: 'Estrela',
+  coracao: 'Coração',
+} as const;
+export type Formato = keyof typeof FORMATOS;
+
+/** Peças que o núcleo sabe desenhar sobre o vaso. Figuras são combinações destas peças. */
+export const PECAS = {
+  bola: 'Bolinha',
+  circulo: 'Círculo',
+  triangulo: 'Triângulo',
+  retangulo: 'Traço',
+  coracao: 'Coração',
+  estrela: 'Estrela',
+  folha: 'Folha',
+  gota: 'Gota',
+  arco: 'Sorriso',
+  laco: 'Lacinho',
+  faixa: 'Faixa',
+  faixa_fofa: 'Faixa fofa',
+  orelha_pontuda: 'Orelha pontuda',
+  orelha_redonda: 'Orelha redonda',
+  orelha_longa: 'Orelha comprida',
+  galhada: 'Chifre de rena',
+} as const;
+export type Peca = keyof typeof PECAS;
+/** Nascem da borda para cima; a altura não se aplica. */
+export const PECAS_DA_BORDA: readonly Peca[] = [
+  'orelha_pontuda',
+  'orelha_redonda',
+  'orelha_longa',
+  'galhada',
+];
+
+const chaves = <T extends object>(o: T) => Object.keys(o) as [keyof T & string];
+const faixa = (min: number, max: number, padrao: number) =>
+  z.number().min(min).max(max).default(padrao);
+
+/**
+ * Tamanhos em porcentagem, para o desenho acompanhar o vaso quando ele cresce.
+ * Ângulo 0 é a frente; positivo vai para a direita de quem olha.
+ */
+export const esquemaEnfeite = z.strictObject({
+  peca: z.enum(chaves(PECAS)),
+  angulo: faixa(-180, 180, 0),
+  /** Centro da peça, em % da altura do vaso. Abaixo de 0 fica no peito, quando há corpo. */
+  altura: faixa(-60, 100, 50),
+  /** Largura, em % da largura média do vaso. Nas faixas, é a altura da faixa. */
+  tamanho: faixa(1, 100, 15),
+  /** Altura dividida pela largura. */
+  proporcao: faixa(0.05, 5, 1),
+  girar: faixa(-180, 180, 0),
+  /** Quanto a peça salta para fora, em % da largura média. */
+  relevo: faixa(0.5, 25, 1.5),
+  /** Repete espelhado do outro lado. */
+  par: z.boolean().default(false),
+});
+export type Enfeite = z.infer<typeof esquemaEnfeite>;
+
+export const LIMITE_ENFEITES = 40;
+export const LIMITE_NOME = 18;
+
+export const esquemaNome = z.strictObject({
+  texto: z
+    .string()
+    .max(LIMITE_NOME, `Use até ${LIMITE_NOME} letras`)
+    .regex(/^[\p{Script=Latin}\d &!?.,'♥-]*$/u, 'Use só letras, números e ♥')
+    .default(''),
+  angulo: faixa(-180, 180, 0),
+  altura: faixa(5, 95, 50),
+  /** Altura das letras, em % da largura média. */
+  tamanho: faixa(6, 50, 16),
+});
+
+/** Silhueta: cada contorno é x,y,x,y… de 0 a 1000, com y para cima. Furos usam par-ímpar. */
+export const esquemaLogo = z.strictObject({
+  contornos: z
+    .array(z.array(z.number().int().min(0).max(1000)).min(6).max(1200))
+    .min(1)
+    .max(80)
+    .refine((c) => c.every((x) => x.length % 2 === 0), 'Desenho incompleto')
+    .refine((c) => c.reduce((n, x) => n + x.length, 0) <= 6000, 'Desenho detalhado demais'),
+  angulo: faixa(-180, 180, 0),
+  altura: faixa(5, 95, 50),
+  tamanho: faixa(10, 100, 40),
+});
+export type Logo = z.infer<typeof esquemaLogo>;
+
+/** Corpo embaixo do vaso: o vaso vira a cabeça da figura. */
+export const CORPOS = {
+  nenhum: 'Só o vaso',
+  bichinho: 'Bichinho sentado, rabo comprido',
+  bichinho_pompom: 'Bichinho sentado, rabo de pompom',
+  sentado: 'Bonequinho sentado',
+  perna_dobrada: 'Bonequinho de perna dobrada',
+} as const;
+export type Corpo = keyof typeof CORPOS;
+export const esquemaCorpo = z.enum(chaves(CORPOS)).default('nenhum');
+
+export const esquemaFormato = z.enum(chaves(FORMATOS)).default('redondo');

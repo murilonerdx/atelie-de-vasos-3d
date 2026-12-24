@@ -6,6 +6,7 @@ import {
   NOME_SITUACAO,
   SITUACOES,
   type Situacao,
+  temPratinho,
 } from '@atelie/contratos';
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -225,7 +226,7 @@ function ItemDoPedido({
           </p>
           <p className="text-suave">
             {Math.round(v.alturaMm)} mm de altura, {Math.round(v.diametroTopoMm)} mm de borda, cerca
-            de {Math.round(item.gramas)} g{v.pratinho ? ' com pratinho' : ''}
+            de {Math.round(item.gramas)} g{temPratinho(v) ? ' com pratinho' : ''}
           </p>
           <Selo resultado={item.resultado}>{TITULO_RESULTADO[item.resultado]}</Selo>
           <Botao

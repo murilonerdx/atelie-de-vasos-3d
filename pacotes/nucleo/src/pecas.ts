@@ -1,16 +1,27 @@
-import type { Vaso } from '@atelie/contratos';
-import { comLimpeza, extrairMalha, type Malha, type Motor, type Solido } from './motor.ts';
+import { temPratinho, type Vaso } from '@atelie/contratos';
+import { alturaDoCorpo, montarCorpo, volumeVazio } from './corpos.ts';
+import { alcanceEmbaixo, montarEnfeites, temEnfeites } from './enfeites.ts';
+import {
+  comLimpeza,
+  extrairMalha,
+  type Guardar,
+  type Malha,
+  type Motor,
+  type Solido,
+} from './motor.ts';
 import {
   MedidaImpossivel,
+  maiorContorno,
   orbitaDosFuros,
+  raioDeDentro,
+  raioExterno,
   raioInterno,
   raioNominal,
-  recuo,
   TAU,
 } from './perfil.ts';
 
 export type Qualidade = 'previa' | 'final';
-interface Anel {
+export interface Anel {
   z: number;
   giro: number;
   r: (ang: number) => number;
@@ -28,7 +39,7 @@ export function divisoes(p: Vaso, qualidade: Qualidade) {
 }
 
 /** Sólido de revolução generalizado: anéis de pontos com tampa em cima e embaixo. */
-function solido(motor: Motor, aneis: Anel[], seg: number): Solido {
+export function solido(motor: Motor, aneis: Anel[], seg: number): Solido {
   const v: number[] = [];
   const t: number[] = [];
   const n = aneis.length;
@@ -61,9 +72,7 @@ function solido(motor: Motor, aneis: Anel[], seg: number): Solido {
   );
 }
 
-type Guardar = <S extends Solido>(s: S) => S;
-
-function montarVaso(motor: Motor, p: Vaso, qualidade: Qualidade, g: Guardar): Solido {
+function montarVaso(motor: Motor, p: Vaso, qualidade: Qualidade, g: Guardar) {
   const { Manifold } = motor;
   const seg = divisoes(p, qualidade);
   const segInterno = qualidade === 'final' ? 180 : 96;
@@ -73,30 +82,42 @@ function montarVaso(motor: Motor, p: Vaso, qualidade: Qualidade, g: Guardar): So
   const externo: Anel[] = [];
   const interno: Anel[] = [];
   const t0 = p.fundoMm / H;
+  const redondo = p.formato === 'redondo';
   for (let i = 0; i <= camadas; i++) {
     const t = t0 + (1 - t0) * (i / camadas);
     const r = raioInterno(p, t);
     if (r <= p.furos.diametroMm)
       throw new MedidaImpossivel('Cavidade pequena demais para estas medidas');
-    interno.push({ z: t * H, giro: 0, r: () => r });
+    // Por dentro só acompanha a torção quando o contorno não é redondo.
+    interno.push({ z: t * H, giro: redondo ? 0 : rad * t, r: (a) => raioDeDentro(p, t, a) });
   }
-  const topo = raioInterno(p, 1);
-  interno.push({ z: H + 1, giro: 0, r: () => topo }); // passa da borda para o corte ficar limpo
+  // Passa da borda para o corte ficar limpo, e das orelhas para nada invadir a boca do vaso.
+  interno.push({
+    z: H + (temEnfeites(p) ? 300 : 1),
+    giro: redondo ? 0 : rad,
+    r: (a) => raioDeDentro(p, 1, a),
+  });
   for (let i = 0; i <= camadas; i++) {
     const t = i / camadas;
-    const r = raioNominal(p, t);
-    externo.push({ z: t * H, giro: rad * t, r: (a) => r - recuo(p, r, a) });
+    externo.push({ z: t * H, giro: rad * t, r: (a) => raioExterno(p, t, a) });
   }
 
-  let vaso = g(g(solido(motor, externo, seg)).subtract(g(solido(motor, interno, segInterno))));
+  const vazio = g(solido(motor, interno, segInterno));
+  let corpo = g(g(solido(motor, externo, seg)).subtract(vazio));
   const { quantidade, diametroMm } = p.furos;
   const orbita = orbitaDosFuros(p);
   for (let k = 0; k < quantidade; k++) {
     const a = (k / quantidade) * TAU;
     const furo = g(Manifold.cylinder(p.fundoMm + 2, diametroMm / 2, diametroMm / 2, 48));
-    vaso = g(vaso.subtract(g(furo.translate([orbita * Math.cos(a), orbita * Math.sin(a), -1]))));
+    corpo = g(corpo.subtract(g(furo.translate([orbita * Math.cos(a), orbita * Math.sin(a), -1]))));
   }
-  return vaso;
+  const enfeites = montarEnfeites(motor, p, qualidade, g);
+  const cabeca = enfeites ? g(corpo.add(g(enfeites.subtract(vazio)))) : corpo;
+  const figura = montarCorpo(motor, p, qualidade, g);
+  if (!figura) return { corpo, vaso: cabeca, vazioMm3: 0 };
+  // Os furos são abertos de novo no fim: nenhum enfeite pode tampar a saída da água.
+  const inteira = g(figura.add(g(cabeca.translate([0, 0, alturaDoCorpo(p)]))));
+  return { corpo, vaso: inteira, vazioMm3: volumeVazio(figura) };
 }
 
 export const FOLGA_PRATINHO_MM = 6;
@@ -115,8 +136,12 @@ export function raioPratinho(p: Vaso) {
   let corpo = 0;
   for (let i = 0; i <= 12; i++)
     corpo = Math.max(corpo, raioNominal(p, (dentroDoPrato * i) / 12 / p.alturaMm));
+  const c = maiorContorno(p);
   return (
-    Math.max(p.diametroBaseMm / 2 + FOLGA_PRATINHO_MM, corpo + ENCAIXE_PRATINHO_MM) + p.paredeMm
+    Math.max(
+      (p.diametroBaseMm / 2) * c + FOLGA_PRATINHO_MM,
+      corpo * c + alcanceEmbaixo(p, dentroDoPrato) + ENCAIXE_PRATINHO_MM,
+    ) + p.paredeMm
   );
 }
 
@@ -142,7 +167,11 @@ function montarPratinho(motor: Motor, p: Vaso, qualidade: Qualidade, g: Guardar)
 
 export interface Pecas {
   vaso: Malha;
+  /** O vaso sem os enfeites, que só acrescentam material: é nele que se mede a parede. */
+  corpo: Malha;
   pratinho: Malha | null;
+  /** Parte de dentro do corpo que sai quase vazia da impressora; não entra no peso. */
+  vazioMm3: number;
 }
 
 /** Com `cortar`, devolve só a metade de trás, para mostrar a parede e o fundo por dentro. */
@@ -153,9 +182,13 @@ export function criarPecas(
 ): Pecas {
   return comLimpeza((g) => {
     const fechar = (s: Solido) => extrairMalha(cortar ? g(s.trimByPlane([0, 1, 0], 0)) : s);
+    const { corpo, vaso, vazioMm3 } = montarVaso(motor, p, qualidade, g);
+    const malha = fechar(vaso);
     return {
-      vaso: fechar(montarVaso(motor, p, qualidade, g)),
-      pratinho: p.pratinho ? fechar(montarPratinho(motor, p, qualidade, g)) : null,
+      vaso: malha,
+      vazioMm3,
+      corpo: corpo === vaso ? malha : fechar(corpo),
+      pratinho: temPratinho(p) ? fechar(montarPratinho(motor, p, qualidade, g)) : null,
     };
   });
 }

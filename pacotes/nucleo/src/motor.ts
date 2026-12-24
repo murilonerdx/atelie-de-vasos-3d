@@ -41,12 +41,15 @@ export function extrairMalha(solido: Solido): Malha {
   };
 }
 
+type Descartavel = { delete(): void };
+export type Guardar = <S extends Descartavel>(s: S) => S;
+
 /** Guarda os sólidos intermediários e libera todos no fim: o motor não tem coleta de lixo. */
-export function comLimpeza<T>(fn: (guardar: <S extends Solido>(s: S) => S) => T): T {
-  const usados: Solido[] = [];
+export function comLimpeza<T>(fn: (guardar: Guardar) => T): T {
+  const usados = new Set<Descartavel>();
   try {
     return fn((s) => {
-      usados.push(s);
+      usados.add(s);
       return s;
     });
   } finally {

@@ -1,6 +1,9 @@
 // Interpretador de palavras: transforma frases simples em parâmetros, sem IA.
 import {
+  aplicarModelo,
+  comNome,
   esquemaVaso,
+  figurasPara,
   limitarVaso,
   type OpcaoVaso,
   type RespostaIA,
@@ -200,6 +203,24 @@ const PALAVRAS: { re: RegExp; nome: string; muda: Mudanca }[] = [
   },
 ];
 
+/** Contorno visto de cima. */
+const CONTORNOS: { re: RegExp; formato: Vaso['formato']; nome: string }[] = [
+  { re: /\bquadrad\w+/, formato: 'quadrado', nome: 'quadrado' },
+  { re: /\b(hexagon\w+|sextavad[oa]|colmeia)\b/, formato: 'hexagonal', nome: 'hexagonal' },
+  { re: /\b((formato|forma) de flor|petalas?|margarida)\b/, formato: 'flor', nome: 'em flor' },
+  { re: /\bestrelas?\b/, formato: 'estrela', nome: 'em estrela' },
+  { re: /\bcorac(ao|oes)\b/, formato: 'coracao', nome: 'em coração' },
+];
+const figuraDe = (t: string) => figurasPara(t)[0];
+
+/** Nome pedido na frase: com aspas vale tudo; sem aspas, só a primeira palavra. */
+const NOME_PEDIDO =
+  /\b(?:(?:com|coloca|coloque|p[oõ]e|bota)\s+(?:o\s+|um\s+)?nome|escrito|escreva|escreve)\s*(?:d[aeo]\s+)?:?\s*(?:["“']([^"”']{1,40})["”']|(\p{L}[\p{L}\d-]*(?:\s*♥)?))/iu;
+export const nomePedido = (texto: string) => {
+  const m = NOME_PEDIDO.exec(texto);
+  return m ? (m[1] ?? m[2] ?? '') : null;
+};
+
 function escalar(v: Vaso, f: number) {
   v.alturaMm = redondo(v.alturaMm * f);
   v.diametroTopoMm = redondo(v.diametroTopoMm * f);
@@ -228,11 +249,23 @@ const EH_VASO =
   /\b(vas\w+|pot\w*|cachepo|plant\w+|flor\w*|mudas?|jardineira|suculentas?|cactos?)\b/;
 
 function interpretar(texto: string) {
-  let t = normalizar(texto);
-  const v = esquemaVaso.parse({});
+  const nomePara = nomePedido(texto);
+  // O nome da pessoa não pode ser lido como forma: "com o nome Flor".
+  let t = normalizar(texto.replace(NOME_PEDIDO, ' '));
+  const figura = figuraDe(t);
+  if (figura) t = t.replace(figura.palavras, ' ');
+  let v = structuredClone(figura?.vaso ?? esquemaVaso.parse({}));
   const negadas = NEGADAS.filter((n) => n.re.test(t));
   for (const n of negadas) t = t.replace(n.re, ' ');
-  const nomes: string[] = [];
+  const nomes: string[] = figura ? [figura.nome.toLowerCase()] : [];
+  for (const { re, formato, nome } of CONTORNOS)
+    if (!figura && re.test(t)) {
+      v.formato = formato;
+      v.textura = { tipo: 'lisa', quantidade: 16, profundidadeMm: 0 };
+      v.torcaoGraus = 0;
+      nomes.push(nome);
+      break;
+    }
   // As medidas escritas não podem contar como adjetivo: "10 cm de altura" não é "alto".
   const semMedidas = t.replace(
     /\d+(?:[.,]\d+)?\s*(mm|cm|milimetros?|centimetros?)\s*(de|na|no)?\s*(altura|alto|alta|largura|largo|larga)?/g,
@@ -244,7 +277,13 @@ function interpretar(texto: string) {
       nomes.push(nome);
     }
   for (const n of negadas) n.aplicar(v);
-  return { vaso: v, nomes, reconheceu: nomes.length > 0 || negadas.length > 0 };
+  if (nomePara) v = comNome(v, nomePara);
+  return {
+    vaso: v,
+    nomes,
+    figura: figura !== undefined,
+    reconheceu: nomes.length > 0 || negadas.length > 0 || nomePara !== null,
+  };
 }
 
 function juntar(nomes: string[]) {
@@ -265,9 +304,9 @@ export function respeitarMedidas(v: Vaso, m: Medidas): Vaso {
 export function opcoesPorPalavras(texto: string): RespostaIA {
   const t = normalizar(texto);
   const medidas = medidasExplicitas(texto);
-  const { vaso, nomes, reconheceu } = interpretar(texto);
+  const { vaso, nomes, figura, reconheceu } = interpretar(texto);
   const temMedida = Object.keys(medidas).length > 0;
-  if (!EH_VASO.test(t) && !(reconheceu && t.split(' ').length <= 4) && !temMedida)
+  if (!figura && !EH_VASO.test(t) && !(reconheceu && t.split(' ').length <= 4) && !temMedida)
     return {
       opcoes: [],
       observacao:
@@ -283,6 +322,26 @@ export function opcoesPorPalavras(texto: string): RespostaIA {
     muda(v);
     return { descricao, vaso: respeitarMedidas(v, medidas) };
   };
+  if (figura) {
+    // A segunda opção é a outra versão da mesma figura: de corpo inteiro ou só o vaso.
+    const outra = figurasPara(t).find((m) => m.vaso.corpo !== vaso.corpo);
+    return {
+      opcoes: [
+        { descricao: nome, vaso: base },
+        variar(`${nome}, maior`, (v) => escalar(v, 1.25)),
+        outra
+          ? {
+              descricao: outra.nome,
+              vaso: respeitarMedidas(aplicarModelo(outra, base), medidas),
+            }
+          : variar(`${nome}, mais baixinho`, (v) => {
+              v.alturaMm = redondo(v.alturaMm * 0.9);
+            }),
+      ],
+      observacao: '',
+      origem: 'palavras',
+    };
+  }
   return {
     opcoes: [
       { descricao: nome, vaso: base },
@@ -308,9 +367,16 @@ export function opcoesPorPalavras(texto: string): RespostaIA {
 
 /** Pedidos de ajuste: muda só o que foi dito. Devolve `null` se não reconhecer nada. */
 export function ajustarPorPalavras(texto: string, atual: Vaso): Vaso | null {
-  const t = normalizar(texto);
-  const v = structuredClone(atual);
-  const antes = JSON.stringify(v);
+  const nome = /\b(sem|tira|tire|remove) (o )?nome\b/.test(normalizar(texto))
+    ? ''
+    : nomePedido(texto);
+  const t = normalizar(texto.replace(NOME_PEDIDO, ' '));
+  const figura = figuraDe(t);
+  let v = structuredClone(figura ? aplicarModelo(figura, atual) : atual);
+  if (nome !== null) v = comNome(v, nome);
+  const contorno = CONTORNOS.find((c) => c.re.test(t));
+  if (contorno && !figura) v.formato = contorno.formato;
+  const antes = JSON.stringify(atual);
   const pouco = /\b(pouc\w+|leve\w*|tiquinho|bocadinho)\b/.test(t);
   const f = pouco ? 0.1 : 0.2;
   const mais = (re: string) => new RegExp(`\\bmais (?:\\w+ )?(${re})\\b`).test(t);

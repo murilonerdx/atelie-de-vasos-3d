@@ -30,13 +30,80 @@ export function recuoMaximo(p: Vaso, r: number) {
   return p.textura.profundidadeMm;
 }
 
+/** Contorno formado por lados retos com cantos suaves; o meio de cada lado fica a 1 do centro. */
+const lados = (n: number, p: number) => (a: number) => {
+  let soma = 0;
+  for (let k = 0; k < n; k++) soma += Math.max(0, Math.cos(a + Math.PI / 2 - (k * TAU) / n)) ** p;
+  return soma ** (-1 / p);
+};
+
+/** Coração com a ponta para a frente, em tabela, com o vão entre os lados suavizado. */
+const CORACAO = (() => {
+  const N = 360;
+  const bruto = new Float64Array(N);
+  const pontos = Array.from({ length: 2000 }, (_, i) => {
+    const t = (i / 2000) * TAU;
+    const x = 16 * Math.sin(t) ** 3;
+    const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t) + 2.5;
+    return [Math.atan2(y, x), Math.hypot(x, y)] as const;
+  });
+  for (const [a, r] of pontos) {
+    const i = Math.round(((a + TAU) % TAU) * (N / TAU)) % N;
+    bruto[i] = Math.max(bruto[i] as number, r);
+  }
+  for (let i = 1; i < N; i++) if (!bruto[i]) bruto[i] = bruto[i - 1] as number;
+  if (!bruto[0]) bruto[0] = bruto[N - 1] as number;
+  const suave = bruto.map((_, i) => {
+    let soma = 0;
+    for (let k = -7; k <= 7; k++) soma += bruto[(i + k + N) % N] as number;
+    return (soma / 15) ** 0.8;
+  });
+  const maior = Math.max(...suave);
+  return suave.map((x) => x / maior);
+})();
+
+/** Multiplica o raio em cada direção. */
+const CONTORNO: Record<Vaso['formato'], (a: number) => number> = {
+  redondo: () => 1,
+  quadrado: lados(4, 8),
+  hexagonal: lados(6, 26),
+  flor: (a) => 0.8 + 0.2 * Math.sqrt(Math.cos(3 * (a + Math.PI / 2)) ** 2 + 0.02),
+  estrela: (a) => 0.72 + 0.28 * ((1 + Math.cos(5 * (a - Math.PI / 2))) / 2) ** 1.4,
+  coracao: (a) => {
+    const n = CORACAO.length;
+    const x = ((((a % TAU) + TAU) % TAU) / TAU) * n;
+    const i = Math.floor(x) % n;
+    return (CORACAO[i] as number) * (1 - (x % 1)) + (CORACAO[(i + 1) % n] as number) * (x % 1);
+  },
+};
+export const contorno = (p: Vaso, ang: number) => CONTORNO[p.formato](ang);
+
+const ANGULOS = Array.from({ length: 120 }, (_, i) => (i / 120) * TAU);
+export const maiorContorno = (p: Vaso) =>
+  p.formato === 'redondo' ? 1 : Math.max(...ANGULOS.map((a) => contorno(p, a)));
+
+/** Superfície de fora, já com a textura. */
+export function raioExterno(p: Vaso, t: number, ang: number) {
+  const r = raioNominal(p, t) * contorno(p, ang);
+  return r - recuo(p, r, ang);
+}
+
 /** A parede é medida na perpendicular: em trecho inclinado, o recuo horizontal é maior. */
-export function raioInterno(p: Vaso, t: number) {
+export function raioDeDentro(p: Vaso, t: number, ang: number) {
   const e = 1e-3;
   const dr = (raioNominal(p, t + e) - raioNominal(p, t - e)) / (2 * e * p.alturaMm);
   const r = raioNominal(p, t);
-  return r - recuoMaximo(p, r) - p.paredeMm * Math.sqrt(1 + dr * dr);
+  if (p.formato === 'redondo') return r - recuoMaximo(p, r) - p.paredeMm * Math.sqrt(1 + dr * dr);
+  const c = contorno(p, ang);
+  const dc = (contorno(p, ang + 0.01) - contorno(p, ang - 0.01)) / 0.02 / c;
+  return r * c - recuoMaximo(p, r * c) - p.paredeMm * Math.hypot(1, dr * c, dc);
 }
+
+/** Menor raio livre por dentro, na altura relativa t. */
+export const raioInterno = (p: Vaso, t: number) =>
+  p.formato === 'redondo'
+    ? raioDeDentro(p, t, 0)
+    : Math.min(...ANGULOS.map((a) => raioDeDentro(p, t, a)));
 
 /** Distância do centro do vaso ao centro de cada furo. */
 export const orbitaDosFuros = (p: Vaso) =>

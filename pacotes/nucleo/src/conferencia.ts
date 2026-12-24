@@ -11,9 +11,9 @@ import {
   type Verificacao,
 } from '@atelie/contratos';
 import { balancoMaximo, type Caixa, medirCaixa, paredeMinima } from './medir.ts';
-import type { Motor } from './motor.ts';
+import type { Malha, Motor } from './motor.ts';
 import { criarPecas, type Pecas, type Qualidade } from './pecas.ts';
-import { MedidaImpossivel, raioNominal, sobraEntreFuros } from './perfil.ts';
+import { MedidaImpossivel, raioNominal, sobraEntreFuros, TAU } from './perfil.ts';
 
 /** Limites iniciais para filamento com bico de 0,4 mm. Ajuste com docs/IMPRESSOES.md. */
 export const LIMITES = {
@@ -91,13 +91,13 @@ export function conferir(
     );
     return { pecas: null, medidas: null, conferencia, resultado: 'reprovado' };
   }
-  const { vaso, pratinho } = pecas;
+  const { vaso, corpo, pratinho } = pecas;
   const medidas: Medidas = {
     vaso: medirCaixa(vaso),
     pratinho: pratinho && medirCaixa(pratinho),
-    volumeVasoMm3: vaso.volumeMm3,
+    volumeVasoMm3: vaso.volumeMm3 - pecas.vazioMm3,
     volumePratinhoMm3: pratinho?.volumeMm3 ?? 0,
-    paredeMm: paredeMinima(vaso, p),
+    paredeMm: paredeMinima(corpo, p),
     balancoGraus: Math.max(balancoMaximo(vaso), pratinho ? balancoMaximo(pratinho) : 0),
   };
   const conferencia = [
@@ -106,7 +106,7 @@ export function conferir(
     conferirBalanco(medidas.balancoGraus, p),
     conferirTamanho(medidas, area),
     conferirFuros(pecas, p),
-    conferirEstabilidade(p),
+    conferirEstabilidade(p.corpo === 'nenhum' ? proporcaoDaBase(p) : proporcaoDoApoio(vaso, p)),
   ];
   return { pecas, medidas, conferencia, resultado: resultadoGeral(conferencia) };
 }
@@ -195,7 +195,7 @@ function conferirTamanho(m: Medidas, area: AreaUtil) {
       );
 }
 
-function conferirFuros({ vaso }: Pecas, p: Vaso) {
+function conferirFuros({ corpo }: Pecas, p: Vaso) {
   const { quantidade, diametroMm: d } = p.furos;
   if (ehCachepo(p))
     return item(
@@ -205,7 +205,7 @@ function conferirFuros({ vaso }: Pecas, p: Vaso) {
       'Sem furo, ele é um cachepô: a planta precisa ficar em outro vaso com furo.',
       'abrir_furo',
     );
-  if (vaso.furos !== quantidade || sobraEntreFuros(p) < LIMITES.entreFurosMm)
+  if (corpo.furos !== quantidade || sobraEntreFuros(p) < LIMITES.entreFurosMm)
     return item('furos', 'reprovado', d, 'Os furos ficaram perto demais.', 'menos_furos');
   return d >= LIMITES.furoMm.aprovado
     ? item('furos', 'aprovado', d, 'A água tem por onde sair.')
@@ -219,8 +219,21 @@ export function proporcaoDaBase(p: Vaso) {
   return p.diametroBaseMm / 2 / maior;
 }
 
-function conferirEstabilidade(p: Vaso) {
-  const proporcao = proporcaoDaBase(p);
+/** Menor distância do centro até a borda da área apoiada na mesa, sobre a largura do vaso. */
+function proporcaoDoApoio({ vertices: v }: Malha, p: Vaso) {
+  let menor = Infinity;
+  for (let k = 0; k < 24; k++) {
+    const [c, s] = [Math.cos((k * TAU) / 24), Math.sin((k * TAU) / 24)];
+    let longe = 0;
+    for (let i = 0; i < v.length; i += 3)
+      if ((v[i + 2] as number) < 0.05)
+        longe = Math.max(longe, (v[i] as number) * c + (v[i + 1] as number) * s);
+    menor = Math.min(menor, longe);
+  }
+  return (menor * proporcaoDaBase(p)) / (p.diametroBaseMm / 2);
+}
+
+function conferirEstabilidade(proporcao: number) {
   const { aprovado, atencao } = LIMITES.estabilidade;
   if (proporcao >= aprovado) return item('estabilidade', 'aprovado', proporcao, 'A base é firme.');
   return proporcao >= atencao

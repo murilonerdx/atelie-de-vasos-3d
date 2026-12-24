@@ -9,7 +9,7 @@ const { app, codigoInstalacao, precisaInstalar } = await criarApp({
   url: a.url,
   site: a.site,
   atrasDeProxy: a.atrasDeProxy,
-  modelo: a.semIA ? null : criarOllama(),
+  modelo: a.comOllama ? criarOllama() : null,
   registrar: true,
 });
 await app.listen({ port: a.porta, host: a.endereco });

@@ -1,7 +1,8 @@
-import { AREA_UTIL_PADRAO, esquemaVaso } from '@atelie/contratos';
-import { expect, test } from 'vitest';
+import { AREA_UTIL_PADRAO, esquemaVaso, MODELOS } from '@atelie/contratos';
+import { describe, expect, it, test } from 'vitest';
 import { ajustar, criarOpcoes } from '../src/ia/index.ts';
 import type { Modelo } from '../src/ia/modelo.ts';
+import { ajustarPorPalavras, opcoesPorPalavras } from '../src/ia/palavras.ts';
 import { avaliar } from './avaliar.ts';
 
 const falso = (respostas: string[]) => {
@@ -95,4 +96,39 @@ test('medidas todas escritas ainda dão três opções diferentes', async () => 
 test('ajuste além do limite explica que não dá', async () => {
   const r = await ajustar(null, 'mais alto', esquemaVaso.parse({ alturaMm: 240 }));
   expect(r).toMatchObject({ mudou: false, observacao: expect.stringContaining('limite') });
+});
+
+describe('figuras, formatos e nome', () => {
+  const vasos = (texto: string) => opcoesPorPalavras(texto).opcoes.map((o) => o.vaso);
+
+  it.each([
+    ['um vaso de gatinho', 'gatinho-sentado'],
+    ['quero um Papai Noel', 'noel-sentado'],
+    ['vaso de cachorro grande', 'cachorrinho-sentado'],
+    ['coelho da páscoa', 'coelhinho-sentado'],
+  ])('%s usa a figura certa', (texto, id) => {
+    const figura = MODELOS.find((m) => m.id === id)?.vaso;
+    expect(vasos(texto)).toHaveLength(3);
+    expect(vasos(texto)[0]?.enfeites).toEqual(figura?.enfeites);
+  });
+
+  it('lê o contorno e o nome sem confundir um com o outro', () => {
+    const [v] = vasos('vaso hexagonal com o nome Flor');
+    expect(v?.formato).toBe('hexagonal');
+    expect(v?.nome.texto).toBe('Flor');
+    expect(vasos('gatinho escrito "Tia Zezé"')[0]?.nome).toMatchObject({
+      texto: 'Tia Zezé',
+      angulo: 180,
+    });
+  });
+
+  it('ajusta nome e figura mantendo o resto', () => {
+    const base = esquemaVaso.parse({});
+    const comNome = ajustarPorPalavras('coloca o nome Luna', base);
+    expect(comNome).toEqual({ ...base, nome: { ...base.nome, texto: 'Luna' } });
+    const gato = ajustarPorPalavras('transforma em gatinho', comNome ?? base);
+    expect(gato?.nome.texto).toBe('Luna');
+    expect(gato?.enfeites.length).toBeGreaterThan(3);
+    expect(ajustarPorPalavras('sem nome', comNome ?? base)?.nome.texto).toBe('');
+  });
 });

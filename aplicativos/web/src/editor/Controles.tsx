@@ -1,12 +1,23 @@
 import {
+  aplicarModelo,
+  CATEGORIAS,
+  CORPOS,
   type CorDisponivel,
+  comNome,
   ehCachepo,
   FAIXAS,
+  FORMATOS,
+  LIMITE_NOME,
   type Material,
+  MODELOS,
+  modeloDe,
   type TIPOS_TEXTURA,
   type Vaso,
 } from '@atelie/contratos';
 import { type ReactNode, useEffect, useId, useState } from 'react';
+import { Botao, CampoTexto } from '../componentes/basicos.tsx';
+import type { Visao } from './CenaVaso.tsx';
+import { EnviarLogo } from './EnviarLogo.tsx';
 import { useEditor } from './estado.ts';
 
 const virgula = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',');
@@ -166,124 +177,109 @@ export interface Secao {
   id: string;
   nome: string;
   conteudo: ReactNode;
+  /** No celular, estas seções ficam juntas em "Detalhes". */
+  detalhe?: true;
 }
 
-export function useSecoes(cores: CorDisponivel[], materiais: Material[]): Secao[] {
-  const { vaso: v, mudar, cor, material } = useEditor();
+function Galeria() {
+  const { vaso, trocar } = useEditor();
+  const atual = modeloDe(vaso)?.id;
+  return Object.entries(CATEGORIAS).map(([id, nome]) => (
+    <div key={id}>
+      <h3 className="mb-2 text-16">{nome}</h3>
+      <ul className="grid grid-cols-3 gap-2">
+        {MODELOS.filter((m) => m.categoria === id).map((m) => (
+          <li key={m.id}>
+            <button
+              type="button"
+              aria-pressed={m.id === atual}
+              onClick={() => trocar(aplicarModelo(m, vaso))}
+              className="flex h-full w-full flex-col items-center rounded-painel bg-fundo p-1.5 text-center text-14 ring-texto transition-shadow hover:ring-1 aria-pressed:ring-2"
+            >
+              <img
+                src={`/modelos/${m.id}.png`}
+                alt=""
+                loading="lazy"
+                className="aspect-square w-full object-contain"
+              />
+              {m.nome}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  ));
+}
+
+const DESENHO_FORMATO: Record<keyof typeof FORMATOS, string> = {
+  redondo: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18Z',
+  quadrado: 'M6 4H18Q20 4 20 6V18Q20 20 18 20H6Q4 20 4 18V6Q4 4 6 4Z',
+  hexagonal: 'M7 3.500H17L22 12L17 20.500H7L2 12Z',
+  flor: 'M12 3a4 4 0 0 1 4 4a4 4 0 0 1 4 6a4 4 0 0 1-4 5a4 4 0 0 1-8 0a4 4 0 0 1-4-5a4 4 0 0 1 4-6a4 4 0 0 1 4-4Z',
+  estrela: 'M12 2L15 9L22 9.500L16.500 14L18.500 21L12 17L5.500 21L7.500 14L2 9.500L9 9Z',
+  coracao: 'M12 21C5 15 2 12 2 8A5 5 0 0 1 12 6A5 5 0 0 1 22 8C22 12 19 15 12 21Z',
+};
+
+export function useSecoes(
+  cores: CorDisponivel[],
+  materiais: Material[],
+  olhar: (v: Visao) => void,
+): Secao[] {
+  const { vaso: v, mudar, trocar, cor, material } = useEditor();
+  const atras = v.nome.angulo === 180;
   const campo = (c: keyof Vaso) => (x: number) => mudar({ [c]: x } as Partial<Vaso>, c);
   const textura = (x: Partial<Vaso['textura']>, chave: string) =>
     mudar({ textura: { ...v.textura, ...x } }, chave);
   const furos = (x: Partial<Vaso['furos']>, chave: string) =>
     mudar({ furos: { ...v.furos, ...x } }, chave);
   return [
+    { id: 'modelo', nome: 'Modelos', conteudo: <Galeria /> },
     {
-      id: 'tamanho',
-      nome: 'Tamanho',
+      id: 'nome',
+      nome: 'Nome e logo',
       conteudo: (
         <>
-          <Deslizante campo="alturaMm" valor={v.alturaMm} aoMudar={campo('alturaMm')} />
-          <Deslizante
-            campo="diametroTopoMm"
-            valor={v.diametroTopoMm}
-            aoMudar={campo('diametroTopoMm')}
+          <CampoTexto
+            rotulo="Nome em relevo"
+            value={v.nome.texto}
+            maxLength={LIMITE_NOME}
+            placeholder="Exemplo: Luna ♥"
+            onFocus={() => olhar(atras ? 'atras' : 'frente')}
+            aoMudar={(texto) => mudar(comNome(v, texto), 'nome.texto')}
           />
-          <Deslizante
-            campo="diametroBaseMm"
-            valor={v.diametroBaseMm}
-            aoMudar={campo('diametroBaseMm')}
-          />
-        </>
-      ),
-    },
-    {
-      id: 'forma',
-      nome: 'Forma',
-      conteudo: (
-        <>
-          <Deslizante
-            campo="barrigaMm"
-            valor={v.barrigaMm}
-            aoMudar={campo('barrigaMm')}
-            ajuda="Para a esquerda faz cintura. Para a direita deixa mais redondo."
-          />
-          <Deslizante
-            campo="torcaoGraus"
-            valor={v.torcaoGraus}
-            unidade="°"
-            passo={5}
-            aoMudar={campo('torcaoGraus')}
-            ajuda={v.textura.tipo === 'lisa' ? 'No vaso liso, a torção não aparece.' : ''}
-          />
-          <Deslizante campo="paredeMm" valor={v.paredeMm} passo={0.1} aoMudar={campo('paredeMm')} />
-          <Deslizante campo="fundoMm" valor={v.fundoMm} passo={0.5} aoMudar={campo('fundoMm')} />
-        </>
-      ),
-    },
-    {
-      id: 'textura',
-      nome: 'Textura',
-      conteudo: (
-        <>
-          <Escolha
-            legenda="Desenho do lado de fora"
-            valor={v.textura.tipo}
-            aoMudar={(tipo) => textura({ tipo }, 'textura.tipo')}
-            opcoes={[
-              { valor: 'lisa', nome: 'Lisa', amostra: <Amostra tipo="lisa" /> },
-              { valor: 'ondas', nome: 'Ondas', amostra: <Amostra tipo="ondas" /> },
-              { valor: 'canelada', nome: 'Canelada', amostra: <Amostra tipo="canelada" /> },
-              { valor: 'facetas', nome: 'Facetas', amostra: <Amostra tipo="facetas" /> },
-            ]}
-          />
-          {v.textura.tipo !== 'lisa' && (
-            <Deslizante
-              campo="textura.quantidade"
-              rotulo={v.textura.tipo === 'facetas' ? 'Lados' : 'Repetições'}
-              unidade=""
-              valor={v.textura.quantidade}
-              aoMudar={(quantidade) => textura({ quantidade }, 'textura.quantidade')}
+          {v.nome.texto.trim() !== '' && (
+            <Escolha
+              legenda="Tamanho das letras"
+              valor={String(v.nome.tamanho)}
+              aoMudar={(t) => mudar({ nome: { ...v.nome, tamanho: Number(t) } }, 'nome.tamanho')}
+              opcoes={[
+                { valor: '16', nome: 'Normal' },
+                { valor: '26', nome: 'Grande' },
+              ]}
             />
           )}
-          {(v.textura.tipo === 'ondas' || v.textura.tipo === 'canelada') && (
-            <Deslizante
-              campo="textura.profundidadeMm"
-              passo={0.1}
-              valor={v.textura.profundidadeMm}
-              aoMudar={(profundidadeMm) => textura({ profundidadeMm }, 'textura.profundidadeMm')}
+          <EnviarLogo aoMostrar={() => olhar(atras ? 'atras' : 'frente')} />
+          {(v.nome.texto.trim() !== '' || v.logo) && (
+            <Escolha
+              legenda="Onde fica"
+              valor={atras ? 'atras' : 'frente'}
+              aoMudar={(onde) => {
+                const angulo = onde === 'atras' ? 180 : 0;
+                mudar(
+                  { nome: { ...v.nome, angulo }, logo: v.logo && { ...v.logo, angulo } },
+                  'nome.angulo',
+                );
+                olhar(onde as Visao);
+              }}
+              opcoes={[
+                { valor: 'frente', nome: 'Na frente' },
+                { valor: 'atras', nome: 'Atrás' },
+              ]}
             />
           )}
-        </>
-      ),
-    },
-    {
-      id: 'furo',
-      nome: 'Furo e pratinho',
-      conteudo: (
-        <>
-          <Deslizante
-            campo="furos.quantidade"
-            unidade=""
-            valor={v.furos.quantidade}
-            aoMudar={(quantidade) => furos({ quantidade }, 'furos.quantidade')}
-            ajuda={
-              ehCachepo(v)
-                ? 'Sem furo é um cachepô: a planta fica em outro vaso com furo, dentro dele.'
-                : ''
-            }
-          />
-          {!ehCachepo(v) && (
-            <Deslizante
-              campo="furos.diametroMm"
-              valor={v.furos.diametroMm}
-              passo={0.5}
-              aoMudar={(diametroMm) => furos({ diametroMm }, 'furos.diametroMm')}
-            />
+          {v.enfeites.length > 0 && (
+            <Botao onClick={() => trocar({ ...v, enfeites: [] })}>Tirar a carinha do vaso</Botao>
           )}
-          <Interruptor
-            rotulo="Com pratinho"
-            ligado={v.pratinho}
-            aoMudar={(pratinho) => mudar({ pratinho }, 'pratinho')}
-          />
         </>
       ),
     },
@@ -332,6 +328,159 @@ export function useSecoes(cores: CorDisponivel[], materiais: Material[]): Secao[
           {material === 'PLA' && !ehCachepo(v) && (
             <p className="text-14 text-suave">
               O PLA enfraquece com água todo dia. Para planta de verdade, prefira o PETG.
+            </p>
+          )}
+        </>
+      ),
+    },
+    {
+      id: 'tamanho',
+      nome: 'Tamanho',
+      conteudo: (
+        <>
+          <Deslizante campo="alturaMm" valor={v.alturaMm} aoMudar={campo('alturaMm')} />
+          <Deslizante
+            campo="diametroTopoMm"
+            valor={v.diametroTopoMm}
+            aoMudar={campo('diametroTopoMm')}
+          />
+          <Deslizante
+            campo="diametroBaseMm"
+            valor={v.diametroBaseMm}
+            aoMudar={campo('diametroBaseMm')}
+          />
+        </>
+      ),
+    },
+    {
+      id: 'forma',
+      nome: 'Forma',
+      detalhe: true,
+      conteudo: (
+        <>
+          <Escolha
+            legenda="Corpo embaixo do vaso"
+            valor={v.corpo}
+            aoMudar={(corpo) => mudar({ corpo }, 'corpo')}
+            opcoes={(Object.keys(CORPOS) as Vaso['corpo'][]).map((c) => ({
+              valor: c,
+              nome: CORPOS[c],
+            }))}
+          />
+          <Escolha
+            legenda="Visto de cima"
+            valor={v.formato}
+            aoMudar={(formato) => mudar({ formato }, 'formato')}
+            opcoes={(Object.keys(FORMATOS) as Vaso['formato'][]).map((f) => ({
+              valor: f,
+              nome: FORMATOS[f],
+              amostra: (
+                <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d={DESENHO_FORMATO[f]}
+                    fill="var(--color-linha)"
+                    stroke="var(--color-texto)"
+                    strokeWidth="1.500"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              ),
+            }))}
+          />
+          <Deslizante
+            campo="barrigaMm"
+            valor={v.barrigaMm}
+            aoMudar={campo('barrigaMm')}
+            ajuda="Para a esquerda faz cintura. Para a direita deixa mais redondo."
+          />
+          <Deslizante
+            campo="torcaoGraus"
+            valor={v.torcaoGraus}
+            unidade="°"
+            passo={5}
+            aoMudar={campo('torcaoGraus')}
+            ajuda={
+              v.textura.tipo === 'lisa' && v.formato === 'redondo'
+                ? 'No vaso liso, a torção não aparece.'
+                : ''
+            }
+          />
+          <Deslizante campo="paredeMm" valor={v.paredeMm} passo={0.1} aoMudar={campo('paredeMm')} />
+          <Deslizante campo="fundoMm" valor={v.fundoMm} passo={0.5} aoMudar={campo('fundoMm')} />
+        </>
+      ),
+    },
+    {
+      id: 'textura',
+      nome: 'Textura',
+      detalhe: true,
+      conteudo: (
+        <>
+          <Escolha
+            legenda="Desenho do lado de fora"
+            valor={v.textura.tipo}
+            aoMudar={(tipo) => textura({ tipo }, 'textura.tipo')}
+            opcoes={[
+              { valor: 'lisa', nome: 'Lisa', amostra: <Amostra tipo="lisa" /> },
+              { valor: 'ondas', nome: 'Ondas', amostra: <Amostra tipo="ondas" /> },
+              { valor: 'canelada', nome: 'Canelada', amostra: <Amostra tipo="canelada" /> },
+              { valor: 'facetas', nome: 'Facetas', amostra: <Amostra tipo="facetas" /> },
+            ]}
+          />
+          {v.textura.tipo !== 'lisa' && (
+            <Deslizante
+              campo="textura.quantidade"
+              rotulo={v.textura.tipo === 'facetas' ? 'Lados' : 'Repetições'}
+              unidade=""
+              valor={v.textura.quantidade}
+              aoMudar={(quantidade) => textura({ quantidade }, 'textura.quantidade')}
+            />
+          )}
+          {(v.textura.tipo === 'ondas' || v.textura.tipo === 'canelada') && (
+            <Deslizante
+              campo="textura.profundidadeMm"
+              passo={0.1}
+              valor={v.textura.profundidadeMm}
+              aoMudar={(profundidadeMm) => textura({ profundidadeMm }, 'textura.profundidadeMm')}
+            />
+          )}
+        </>
+      ),
+    },
+    {
+      id: 'furo',
+      nome: 'Furo e pratinho',
+      detalhe: true,
+      conteudo: (
+        <>
+          <Deslizante
+            campo="furos.quantidade"
+            unidade=""
+            valor={v.furos.quantidade}
+            aoMudar={(quantidade) => furos({ quantidade }, 'furos.quantidade')}
+            ajuda={
+              ehCachepo(v)
+                ? 'Sem furo é um cachepô: a planta fica em outro vaso com furo, dentro dele.'
+                : ''
+            }
+          />
+          {!ehCachepo(v) && (
+            <Deslizante
+              campo="furos.diametroMm"
+              valor={v.furos.diametroMm}
+              passo={0.5}
+              aoMudar={(diametroMm) => furos({ diametroMm }, 'furos.diametroMm')}
+            />
+          )}
+          {v.corpo === 'nenhum' ? (
+            <Interruptor
+              rotulo="Com pratinho"
+              ligado={v.pratinho}
+              aoMudar={(pratinho) => mudar({ pratinho }, 'pratinho')}
+            />
+          ) : (
+            <p className="text-14 text-suave">
+              A água atravessa o corpo e sai por trás, embaixo. Use um pires de louça para apoiar.
             </p>
           )}
         </>

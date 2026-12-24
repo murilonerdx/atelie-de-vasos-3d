@@ -1,4 +1,12 @@
 import { z } from 'zod';
+import {
+  esquemaCorpo,
+  esquemaEnfeite,
+  esquemaFormato,
+  esquemaLogo,
+  esquemaNome,
+  LIMITE_ENFEITES,
+} from './enfeites.ts';
 
 /** Aumente ao mudar o formato e escreva a conversão dos desenhos antigos. */
 export const VERSAO_ESQUEMA_VASO = 1;
@@ -60,9 +68,18 @@ export const esquemaVaso = z.strictObject({
     .prefault({}),
   pratinho: z.boolean().default(true),
   ambiente: z.enum(AMBIENTES).default('interno'),
+  formato: esquemaFormato,
+  corpo: esquemaCorpo,
+  enfeites: z.array(esquemaEnfeite).max(LIMITE_ENFEITES).default([]),
+  nome: esquemaNome.prefault({}),
+  logo: esquemaLogo.nullable().default(null),
 });
 
 export type Vaso = z.infer<typeof esquemaVaso>;
+
+/** Figura de corpo inteiro não usa pratinho: a água sai por baixo do corpo. */
+export const temPratinho = (vaso: Pick<Vaso, 'pratinho' | 'corpo'>) =>
+  vaso.pratinho && vaso.corpo === 'nenhum';
 
 /** Sem furo, a peça é um cachepô: a planta fica em outro vaso, com furo, dentro dele. */
 export const ehCachepo = (vaso: Pick<Vaso, 'furos'>) => vaso.furos.quantidade === 0;

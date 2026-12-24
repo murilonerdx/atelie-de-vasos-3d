@@ -1,6 +1,6 @@
 import type { Material } from '@atelie/contratos';
 import type { Medidas } from '@atelie/nucleo';
-import { orbitaDosFuros, raioInterno, raioNominal } from '@atelie/nucleo';
+import { alturaDoCorpo, orbitaDosFuros, raioInterno, raioNominal } from '@atelie/nucleo';
 import { PDFDocument, type PDFFont, type PDFPage, rgb, StandardFonts } from 'pdf-lib';
 import { type DadosPacote, type ItemPacote, mm, telefoneLegivel } from './mensagem.ts';
 
@@ -187,9 +187,12 @@ export async function gerarFicha(dados: DadosPacote, pecas: PecaFicha[]) {
     // 2. Desenhos cotados: a escala é a mesma nos dois.
     const alturaDesenho = 205;
     const maior = medidas.vaso.larguraMm;
-    const esc = Math.min(alturaDesenho / vaso.alturaMm, 185 / maior);
+    // A peça pode ser mais alta que o vaso: orelhas em cima e corpo embaixo.
+    const total = medidas.vaso.alturaMm;
+    const corpo = alturaDoCorpo(vaso);
+    const esc = Math.min(alturaDesenho / total, 185 / maior);
     const base = y - 44 - alturaDesenho;
-    const topo = base + vaso.alturaMm * esc;
+    const pe = base + corpo * esc;
     const cx1 = M + W * 0.25;
     const cx2 = M + W * 0.77;
     escrever(c, 'De frente', M, y - 18, { forte: true });
@@ -198,19 +201,32 @@ export async function gerarFicha(dados: DadosPacote, pecas: PecaFicha[]) {
     const k = esc / frente.pxPorMm;
     p.drawImage(png, {
       x: cx1 - (frente.largura * k) / 2,
-      y: base + (vaso.alturaMm * esc) / 2 - (frente.altura * k) / 2,
+      y: base + (total * esc) / 2 - (frente.altura * k) / 2,
       width: frente.largura * k,
       height: frente.altura * k,
     });
     const rTopo = (vaso.diametroTopoMm / 2) * esc;
     const rBase = (vaso.diametroBaseMm / 2) * esc;
-    cotaH(c, cx1 - rTopo, cx1 + rTopo, topo + 7, `borda ${mm(vaso.diametroTopoMm)} mm`);
-    cotaH(c, cx1 - rBase, cx1 + rBase, base - 18, `base ${mm(vaso.diametroBaseMm)} mm`);
+    cotaH(
+      c,
+      cx1 - rTopo,
+      cx1 + rTopo,
+      base + total * esc + 7,
+      `borda ${mm(vaso.diametroTopoMm)} mm`,
+    );
+    if (corpo === 0)
+      cotaH(c, cx1 - rBase, cx1 + rBase, base - 18, `base ${mm(vaso.diametroBaseMm)} mm`);
     const xa = cx1 + (maior / 2) * esc + 12;
-    linha(p, xa, base, xa, topo);
-    for (const yy of [base, topo]) linha(p, xa - 3, yy, xa + 3, yy);
-    escrever(c, `${mm(vaso.alturaMm)} mm`, xa + 5, (base + topo) / 2, { tam: 8.5 });
-    desenharCorte(c, item, esc, cx2, base);
+    const alto = base + total * esc;
+    linha(p, xa, base, xa, alto);
+    for (const yy of [base, alto]) linha(p, xa - 3, yy, xa + 3, yy);
+    escrever(c, `${mm(total)} mm`, xa + 5, (base + alto) / 2, { tam: 8.5 });
+    desenharCorte(c, item, esc, cx2, pe);
+    if (corpo > 0)
+      escrever(c, 'O corte mostra só o vaso. O corpo fica embaixo dele.', cx2 - 98, base + 4, {
+        tam: 8.5,
+        cor: SUAVE,
+      });
     y = base - 44;
 
     // 3. Peças
@@ -261,6 +277,13 @@ export async function gerarFicha(dados: DadosPacote, pecas: PecaFicha[]) {
       ],
     );
     escrever(c, TEMPERATURA[item.material], M, y - 2, { tam: 9, cor: SUAVE });
+    if (corpo > 0) {
+      y -= 13;
+      escrever(c, 'Preenchimento do corpo: 15%. O volume acima já considera isso.', M, y - 2, {
+        tam: 9,
+        forte: true,
+      });
+    }
     y -= 26;
 
     // 5 e 6. Tolerância e aceite

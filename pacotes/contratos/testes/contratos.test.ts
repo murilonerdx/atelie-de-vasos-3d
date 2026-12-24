@@ -24,6 +24,11 @@ describe('vaso', () => {
       furos: { quantidade: 1, diametroMm: 8 },
       pratinho: true,
       ambiente: 'interno',
+      formato: 'redondo',
+      corpo: 'nenhum',
+      enfeites: [],
+      nome: { texto: '', angulo: 0, altura: 50, tamanho: 16 },
+      logo: null,
     });
   });
 

@@ -22,11 +22,19 @@ export function medirCaixa({ vertices: v }: Malha): Caixa {
   return { larguraMm: lado(0), profundidadeMm: lado(1), alturaMm: lado(2) };
 }
 
-/** Maior inclinação para fora, a partir da vertical: 0 = parede reta, 90 = teto. */
+/** Área somada abaixo da qual um trecho inclinado é menor que o fio da impressora e não conta. */
+const AREA_DESPREZIVEL_MM2 = 1.5;
+
+/**
+ * Maior inclinação para fora, a partir da vertical: 0 = parede reta, 90 = teto.
+ * A união das peças deixa lascas menores que um ponto do bico; vale o ângulo a partir do qual a área
+ * somada passa do desprezível.
+ */
 export function balancoMaximo({ vertices, triangulos: t }: Malha) {
   const v = vertices as unknown as number[];
   const tri = t as unknown as number[];
-  let pior = 0;
+  const areas = new Float64Array(901); // de 0,1 em 0,1 grau
+  const piores = new Float64Array(901);
   for (let i = 0; i < t.length; i += 3) {
     const a = (tri[i] as number) * 3;
     const b = (tri[i + 1] as number) * 3;
@@ -39,10 +47,18 @@ export function balancoMaximo({ vertices, triangulos: t }: Malha) {
     const ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
     const nz = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
     const L = Math.hypot(nx, ny, nz);
-    if (L > 1e-6)
-      pior = Math.max(pior, (Math.asin(Math.min(1, Math.max(0, -nz / L))) * 180) / Math.PI);
+    if (L <= 1e-6) continue;
+    const graus = (Math.asin(Math.min(1, Math.max(0, -nz / L))) * 180) / Math.PI;
+    const k = Math.floor(graus * 10);
+    areas[k] = (areas[k] as number) + L / 2;
+    piores[k] = Math.max(piores[k] as number, graus);
   }
-  return pior;
+  let soma = 0;
+  for (let k = 900; k >= 0; k--) {
+    soma += areas[k] as number;
+    if (soma >= AREA_DESPREZIVEL_MM2) return piores[k] as number;
+  }
+  return 0;
 }
 
 /**

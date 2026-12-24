@@ -1,5 +1,5 @@
 import type { Vaso } from '@atelie/contratos';
-import { raioInterno, raioNominal } from '@atelie/nucleo';
+import { alturaDoCorpo, raioInterno, raioNominal } from '@atelie/nucleo';
 import { OrbitControls } from '@react-three/drei';
 import { Canvas, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -16,11 +16,12 @@ import {
 import type { OrbitControls as Controles } from 'three-stdlib';
 import type { Montagem, Superficie } from '../geometria/trabalhador.ts';
 
-export type Visao = 'livre' | 'frente' | 'cima' | 'fundo';
+export type Visao = 'livre' | 'frente' | 'atras' | 'cima' | 'fundo';
 
 const DIRECOES: Record<Visao, [number, number, number]> = {
   livre: [0.28, -1, 0.42],
   frente: [0, -1, 0.02],
+  atras: [0, 1, 0.02],
   cima: [0, -0.02, 1],
   fundo: [0.15, -0.55, -0.95],
 };
@@ -188,11 +189,13 @@ export default function CenaVaso({
 }) {
   const z = montagem.pratinho ? vaso.fundoMm + 2 : 0;
   const raio = Math.max(
-    ...[0, 0.25, 0.5, 0.75, 1].map((t) => raioNominal(vaso, t)),
-    montagem.pratinho ? vaso.diametroBaseMm / 2 + 8 : 0,
+    montagem.medidas ? montagem.medidas.vaso.larguraMm / 2 : raioNominal(vaso, 1),
+    montagem.pratinho ? (montagem.medidas?.pratinho?.larguraMm ?? 0) / 2 : 0,
   );
   const acompanhado = companhia && !cortado && visao !== 'fundo';
-  const topo = vaso.alturaMm + z + (acompanhado ? 20 : 0);
+  const altura = montagem.medidas?.vaso.alturaMm ?? vaso.alturaMm;
+  const corpo = alturaDoCorpo(vaso);
+  const topo = Math.max(altura, corpo + vaso.alturaMm + (acompanhado ? 20 : 0)) + z;
   return (
     <Canvas
       shadows
@@ -225,9 +228,9 @@ export default function CenaVaso({
         <>
           <Suculenta
             raio={raioInterno(vaso, 1 - 8 / vaso.alturaMm) - 0.3}
-            z={z + vaso.alturaMm - 8}
+            z={z + corpo + vaso.alturaMm - 8}
           />
-          <Regua alturaMm={vaso.alturaMm + z} x={raio + 12} />
+          <Regua alturaMm={corpo + vaso.alturaMm + z} x={raio + 12} />
         </>
       )}
       {visao !== 'fundo' && (
