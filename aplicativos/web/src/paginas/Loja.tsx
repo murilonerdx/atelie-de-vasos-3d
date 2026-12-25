@@ -3,7 +3,6 @@ import {
   emReais,
   esquemaNovoPedido,
   esquemaVaso,
-  MODELOS,
   type Modelo,
   NOME_SITUACAO,
   type Situacao,
@@ -29,6 +28,7 @@ import {
   Falha,
   Painel,
 } from '../componentes/basicos.tsx';
+import { useFiltroModelos } from '../componentes/modelos.tsx';
 import { Pagina, useSessao } from '../componentes/moldura.tsx';
 import { MiniaturaVaso } from '../editor/Descrever.tsx';
 import { useEditor } from '../editor/estado.ts';
@@ -40,6 +40,7 @@ const mm = (n: number) => `${Math.round(n)} mm`;
 export function Vitrine() {
   const { dados, erro, carregando, buscar } = useBusca<VasoVitrine[]>('/vitrine');
   const ir = useNavigate();
+  const { filtro, modelos } = useFiltroModelos();
   const personalizar = (v: VasoVitrine) => {
     useEditor.getState().abrir({ vaso: v.vaso, cor: v.cor });
     ir('/criar');
@@ -53,23 +54,24 @@ export function Vitrine() {
       <div className="grid items-center gap-6 md:grid-cols-2">
         <div className="flex flex-col items-start gap-5">
           <p className="max-w-prose text-18">
-            Escolha um modelo, coloque o nome ou a sua logo e veja o vaso em 3D na hora. Nós
-            cuidamos da impressão e do acabamento.
+            Escolha um modelo, coloque um nome, um símbolo ou a sua logo e veja o vaso em 3D na
+            hora. Nós cuidamos da impressão e do acabamento.
           </p>
           <BotaoLink para="/criar" tipo="principal">
             Criar meu vaso
           </BotaoLink>
         </div>
         <div aria-hidden="true" className="flex items-end justify-center">
-          <img src="/modelos/coelhinho.png" alt="" className="-mr-[8%] w-[34%]" />
-          <img src="/modelos/gatinho.png" alt="" className="z-10 w-[46%]" />
-          <img src="/modelos/estrela.png" alt="" className="-ml-[8%] w-[34%]" />
+          <img src="/modelos/buda-meditando.png" alt="" className="-mr-[8%] w-[34%]" />
+          <img src="/modelos/gatinho-sentado.png" alt="" className="z-10 w-[46%]" />
+          <img src="/modelos/mandala.png" alt="" className="-ml-[8%] w-[34%]" />
         </div>
       </div>
       <section className="flex flex-col gap-4">
         <h2 className="text-28">Comece por um modelo</h2>
+        {filtro}
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          {MODELOS.map((m) => (
+          {modelos.map((m) => (
             <li key={m.id}>
               <button
                 type="button"

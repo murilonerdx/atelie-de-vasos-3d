@@ -88,6 +88,42 @@ export interface Imagem {
   pxPorMm: number;
 }
 
+/**
+ * Sombra de contato: escurece o que fica logo atrás de uma saliência. Sem ela, um relevo cheio
+ * visto de frente quase some, porque tem a mesma cor da parede.
+ */
+function sombrear(cores: Float32Array, prof: Float32Array, W: number, H: number, esc: number) {
+  const VOLTAS = [0.7, 1.5, 2.6]; // mm
+  const LADOS = 12;
+  const passos = VOLTAS.flatMap((mm) =>
+    Array.from({ length: LADOS }, (_, i) => {
+      const a = (i / LADOS) * Math.PI * 2;
+      const r = Math.max(1, mm * esc);
+      return [Math.round(Math.cos(a) * r), Math.round(Math.sin(a) * r), mm] as const;
+    }),
+  );
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const o = y * W + x;
+      const d = prof[o] as number;
+      if (d === -Infinity) continue;
+      let sombra = 0;
+      for (const [dx, dy, mm] of passos) {
+        const [a, b] = [x + dx, y + dy];
+        if (a < 0 || b < 0 || a >= W || b >= H) continue;
+        // Compara com o ponto oposto, para a curva da própria parede não contar como saliência.
+        const [a2, b2] = [x - dx, y - dy];
+        const oposto =
+          a2 < 0 || b2 < 0 || a2 >= W || b2 >= H ? -Infinity : (prof[b2 * W + a2] as number);
+        const ladeira = oposto === -Infinity ? 0 : Math.max(-mm, Math.min(mm * 3, d - oposto));
+        const salto = (prof[b * W + a] as number) - d - ladeira;
+        if (salto > 0.35) sombra += Math.min(1, salto / 1.6);
+      }
+      const f = 1 - Math.min(0.5, (sombra / passos.length) * 1.25);
+      for (let k = 0; k < 3; k++) cores[o * 4 + k] = (cores[o * 4 + k] as number) * f;
+    }
+}
+
 /** Projeção sem perspectiva: as medidas da imagem são proporcionais às da peça. */
 export function desenhar(
   pecas: readonly { malha: Malha; cor: Cor; x?: number; z?: number }[],
@@ -163,6 +199,7 @@ export function desenhar(
           cores[o * 4 + 3] = 255;
         }
     }
+  sombrear(cores, prof, W, H, esc);
   const rgba = new Uint8Array(largura * altura * 4);
   for (let y = 0; y < altura; y++)
     for (let x = 0; x < largura; x++) {

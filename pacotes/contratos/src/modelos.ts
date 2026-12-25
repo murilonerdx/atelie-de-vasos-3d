@@ -1,12 +1,14 @@
 // Modelos prontos: ponto de partida para quem não quer começar do zero.
 import type { z } from 'zod';
-import { type esquemaEnfeite, esquemaLogo, LIMITE_NOME } from './enfeites.ts';
+import { ehSimbolo, esquemaEnfeite, esquemaLogo, LIMITE_NOME, type Simbolo } from './enfeites.ts';
 import { esquemaVaso, type Vaso } from './vaso.ts';
 
 type E = z.input<typeof esquemaEnfeite>;
 export const CATEGORIAS = {
   inteiros: 'Corpo inteiro',
+  espirituais: 'Espirituais',
   bichos: 'Bichinhos',
+  temas: 'Temas',
   festas: 'Datas especiais',
   formatos: 'Formatos',
   classicos: 'Clássicos',
@@ -104,6 +106,345 @@ const boquinha = (altura = 34): E[] => [
 const laco = (tamanho = 48): E[] => [
   { peca: 'laco', altura: -16, tamanho, proporcao: 0.85, relevo: 7 },
   bola(0, -16, 12, 1, 8.4),
+];
+
+/** Vaso liso, de lados suaves, que deixa o símbolo aparecer. */
+const SERENO = {
+  ...CORPO,
+  alturaMm: 100,
+  diametroTopoMm: 104,
+  diametroBaseMm: 84,
+  barrigaMm: 7,
+} satisfies z.input<typeof esquemaVaso>;
+const simbolo = (peca: Simbolo, altura = 50, tamanho = 58, angulo = 0): E => ({
+  peca,
+  altura,
+  tamanho,
+  angulo,
+  relevo: 2.6,
+});
+const filete = (altura: number, tamanho = 3.5): E => ({
+  peca: 'faixa',
+  altura,
+  tamanho,
+  relevo: 1.6,
+});
+/** Olhos baixos, de quem está em paz. */
+const olhosSerenos = (angulo = 21, altura = 52, tamanho = 20): E => ({
+  peca: 'arco',
+  angulo,
+  altura,
+  tamanho,
+  proporcao: 0.55,
+  relevo: 1.8,
+  par: true,
+});
+const coroaDe = (n: number, tamanho: number, proporcao: number): E[] =>
+  Array.from({ length: n }, (_, i) => ({
+    peca: 'orelha_pontuda',
+    angulo: (((360 / n) * i + 180) % 360) - 180,
+    tamanho,
+    proporcao,
+  }));
+/** Um vaso com um símbolo na frente: o caso mais comum da linha espiritual. */
+const comSimboloNaFrente = (
+  id: string,
+  nome: string,
+  peca: Simbolo,
+  palavras: RegExp,
+  extra: z.input<typeof esquemaVaso> = {},
+  tamanho = 58,
+): Rascunho => ({
+  id,
+  nome,
+  categoria: 'espirituais',
+  palavras,
+  vaso: { ...SERENO, enfeites: [simbolo(peca, 50, tamanho)], ...extra },
+});
+
+const ESPIRITUAIS: Rascunho[] = [
+  {
+    id: 'buda-meditando',
+    nome: 'Buda meditando',
+    categoria: 'espirituais',
+    palavras: /\b(buda|budis\w+|buddha)\b/,
+    vaso: {
+      ...CABECA,
+      corpo: 'meditando',
+      alturaMm: 80,
+      diametroTopoMm: 80,
+      diametroBaseMm: 56,
+      barrigaMm: 15,
+      enfeites: [
+        { peca: 'faixa_fofa', altura: 84, tamanho: 13, relevo: 3 },
+        { peca: 'faixa_fofa', altura: 95, tamanho: 13, relevo: 3 },
+        olhosSerenos(),
+        bola(0, 68, 6, 1, 2),
+        bola(0, 45, 11, 1.5, 4),
+        sorriso(29, 20, 1.8),
+        bola(82, 48, 15, 2.3, 4),
+      ],
+    },
+  },
+  {
+    id: 'buda',
+    nome: 'Rosto de Buda',
+    categoria: 'espirituais',
+    palavras: /\b(buda|budis\w+|buddha)\b/,
+    vaso: {
+      ...CORPO,
+      alturaMm: 112,
+      diametroTopoMm: 98,
+      diametroBaseMm: 74,
+      barrigaMm: 12,
+      enfeites: [
+        { peca: 'faixa_fofa', altura: 78, tamanho: 11, relevo: 3 },
+        { peca: 'faixa_fofa', altura: 87, tamanho: 11, relevo: 3 },
+        { peca: 'faixa_fofa', altura: 96, tamanho: 11, relevo: 3 },
+        olhosSerenos(21, 53, 23),
+        bola(0, 66, 7, 1, 2),
+        bola(0, 45, 12, 1.8, 4.5),
+        sorriso(26, 23, 2),
+        bola(82, 45, 16, 2.6, 4),
+      ],
+    },
+  },
+  {
+    id: 'ganesha',
+    nome: 'Ganesha',
+    categoria: 'espirituais',
+    palavras: /\b(ganesh\w*|hindu\w*)\b/,
+    vaso: {
+      ...CABECA,
+      corpo: 'meditando',
+      alturaMm: 80,
+      diametroTopoMm: 82,
+      diametroBaseMm: 58,
+      barrigaMm: 15,
+      enfeites: [
+        ...coroaDe(9, 24, 0.75),
+        filete(90, 6),
+        olhos(23, 56, 11),
+        bola(0, 74, 8, 1.3, 2),
+        bola(0, 48, 21, 1.1, 7),
+        bola(0, 33, 16, 1.2, 7),
+        bola(74, 52, 44, 1.25, 4),
+        bola(17, 38, 8, 1.5, 3.4, 20),
+      ],
+    },
+  },
+  {
+    id: 'anjinho',
+    nome: 'Anjinho',
+    categoria: 'espirituais',
+    palavras: /\b(anj[oa]s?|anjinh\w+|querubi\w+|arcanj\w+)\b/,
+    vaso: {
+      ...CABECA,
+      corpo: 'anjinho',
+      alturaMm: 80,
+      diametroTopoMm: 84,
+      diametroBaseMm: 52,
+      barrigaMm: 15,
+      enfeites: [
+        { peca: 'aureola', angulo: 180, tamanho: 66, proporcao: 0.62 },
+        olhosFelizes(22, 54, 19),
+        sorriso(34, 18),
+        bola(37, 42, 14, 0.7, 1.6),
+      ],
+    },
+  },
+  {
+    id: 'meditando',
+    nome: 'Meditando',
+    categoria: 'espirituais',
+    palavras: /\b(medita\w*|yoga|ioga|zen)\b/,
+    vaso: {
+      ...CUIA,
+      corpo: 'meditando',
+      enfeites: [olhosSerenos(19, 60, 17), sorriso(45, 18), simbolo('lotus', 82, 26)],
+    },
+  },
+  comSimboloNaFrente('lotus', 'Flor de lótus', 'lotus', /\blotus\b/, {
+    enfeites: [{ ...simbolo('lotus', 50, 70), relevo: 1.9 }],
+  }),
+  comSimboloNaFrente('mandala', 'Mandala', 'mandala', /\bmandalas?\b/, { alturaMm: 108 }, 74),
+  comSimboloNaFrente('om', 'Om', 'om', /\b(om|aum|mantra)\b/),
+  {
+    id: 'sete-chakras',
+    nome: 'Sete chakras',
+    categoria: 'espirituais',
+    palavras: /\b(chakras?|chacras?)\b/,
+    vaso: {
+      ...SERENO,
+      alturaMm: 170,
+      diametroTopoMm: 100,
+      diametroBaseMm: 88,
+      barrigaMm: 5,
+      enfeites: Array.from({ length: 7 }, (_, i) => simbolo('chakra', 11 + i * 13, 20)),
+    },
+  },
+  comSimboloNaFrente('yin-yang', 'Yin-yang', 'yin_yang', /\b(yin|yang|tao\w*)\b/),
+  comSimboloNaFrente('dharma', 'Roda do Dharma', 'roda_do_dharma', /\bdh?arma\b/, {}, 62),
+  comSimboloNaFrente('hamsa', 'Hamsá', 'hamsa', /\b(hamsa|mao de fatima)\b/, {}, 60),
+  {
+    id: 'olho-grego',
+    nome: 'Olho grego',
+    categoria: 'espirituais',
+    palavras: /\b(olho (grego|turco)|mau olhado|protecao)\b/,
+    vaso: {
+      ...SERENO,
+      enfeites: [0, 60, 120, 180, -120, -60].map((a) => simbolo('olho_grego', 50, 42, a)),
+    },
+  },
+  comSimboloNaFrente(
+    'terceiro-olho',
+    'Terceiro olho',
+    'terceiro_olho',
+    /\b(terceiro olho|intuicao)\b/,
+    {},
+    70,
+  ),
+  {
+    id: 'fases-da-lua',
+    nome: 'Fases da lua',
+    categoria: 'espirituais',
+    palavras: /\b(fases da lua|lunar|bruxa|bruxinha|wicca\w*|lua)\b/,
+    vaso: {
+      ...SERENO,
+      enfeites: [
+        { peca: 'circulo', altura: 52, tamanho: 34, relevo: 2.2 },
+        { peca: 'lua', angulo: -40, altura: 52, tamanho: 27, relevo: 1.8, par: true },
+        { peca: 'lua', angulo: -72, altura: 52, tamanho: 19, relevo: 1.8, par: true },
+        { peca: 'estrela', angulo: 21, altura: 80, tamanho: 8, relevo: 1.5, par: true },
+        { peca: 'estrela', angulo: 21, altura: 24, tamanho: 8, relevo: 1.5, par: true },
+        { peca: 'estrela', altura: 84, tamanho: 10, relevo: 1.5 },
+      ],
+    },
+  },
+  {
+    id: 'sol-e-lua',
+    nome: 'Sol e lua',
+    categoria: 'espirituais',
+    palavras: /\b(sol e (a )?lua|sol|solar)\b/,
+    vaso: {
+      ...SERENO,
+      enfeites: [
+        simbolo('sol', 52, 62, 0),
+        simbolo('lua', 52, 44, 180),
+        { peca: 'estrela', angulo: 70, altura: 70, tamanho: 11, par: true },
+        { peca: 'estrela', angulo: 95, altura: 40, tamanho: 9, par: true },
+        { peca: 'estrela', angulo: 120, altura: 74, tamanho: 7, par: true },
+      ],
+    },
+  },
+  comSimboloNaFrente('flor-da-vida', 'Flor da vida', 'flor_da_vida', /\bflor da vida\b/, {}, 72),
+  comSimboloNaFrente(
+    'arvore-da-vida',
+    'Árvore da vida',
+    'arvore_da_vida',
+    /\barvore da vida\b/,
+    { alturaMm: 112 },
+    80,
+  ),
+  comSimboloNaFrente(
+    'nossa-senhora',
+    'Nossa Senhora',
+    'nossa_senhora',
+    /\b(nossa senhora|virgem maria|santa|aparecida|fatima)\b/,
+    { alturaMm: 125, diametroTopoMm: 100, diametroBaseMm: 84 },
+    64,
+  ),
+  comSimboloNaFrente(
+    'sagrado-coracao',
+    'Sagrado Coração',
+    'sagrado_coracao',
+    /\bsagrado coracao\b/,
+    { alturaMm: 112 },
+    64,
+  ),
+  comSimboloNaFrente(
+    'terco',
+    'Terço',
+    'terco',
+    /\b(terco|rosario|catolic\w+)\b/,
+    { alturaMm: 125, diametroBaseMm: 88 },
+    66,
+  ),
+  comSimboloNaFrente(
+    'cruz',
+    'Cruz',
+    'cruz',
+    /\b(cruz|crist[ao]\w*|jesus|cristo|evangelic\w+)\b/,
+    { formato: 'quadrado', barrigaMm: 0, diametroTopoMm: 98, diametroBaseMm: 86 },
+    44,
+  ),
+  comSimboloNaFrente(
+    'pomba-da-paz',
+    'Pomba da paz',
+    'pomba',
+    /\b(pomb[ao]|espirito santo|paz|divino)\b/,
+    {},
+    76,
+  ),
+  comSimboloNaFrente('peixe-cristao', 'Peixe cristão', 'peixe', /\bpeixe crista[o]?\b/, {}, 66),
+  comSimboloNaFrente(
+    'estrela-de-davi',
+    'Estrela de Davi',
+    'hexagrama',
+    /\b(estrela de davi|judai\w+|jude[ua]|hexagrama)\b/,
+    { formato: 'hexagonal', barrigaMm: 0 },
+    46,
+  ),
+  comSimboloNaFrente(
+    'lua-e-estrela',
+    'Lua e estrela',
+    'lua_estrela',
+    /\b(lua e (a )?estrela|isla\w*|muculman\w+)\b/,
+  ),
+  comSimboloNaFrente(
+    'pentagrama',
+    'Pentagrama',
+    'pentagrama',
+    /\b(pentagrama|pentaculo|pagao|paga)\b/,
+  ),
+  comSimboloNaFrente(
+    'triquetra',
+    'Triquetra celta',
+    'triquetra',
+    /\b(triquetra|celta|celtic\w*)\b/,
+  ),
+  comSimboloNaFrente('ankh', 'Ankh', 'ankh', /\b(ankh|egipci\w+|egito)\b/, { alturaMm: 115 }, 48),
+  comSimboloNaFrente(
+    'buzio',
+    'Búzios',
+    'buzio',
+    /\b(buzios?|candomble|umbanda|ifa|orixas?|iemanja|yemanja|oxum)\b/,
+    {
+      enfeites: [
+        ...[-120, -72, -24, 24, 72, 120, 168].map((a) => simbolo('buzio', 54, 24, a)),
+        filete(80, 4),
+        filete(24, 4),
+      ],
+    },
+  ),
+  comSimboloNaFrente(
+    'arco-e-flecha',
+    'Arco e flecha',
+    'arco_e_flecha',
+    /\b(oxossi|arco e flecha)\b/,
+    {},
+    64,
+  ),
+  comSimboloNaFrente(
+    'machado-duplo',
+    'Machado duplo',
+    'machado_duplo',
+    /\b(xango|oxe|machado)\b/,
+    { alturaMm: 112 },
+    62,
+  ),
+  comSimboloNaFrente('vela', 'Vela', 'vela', /\b(velas?|oracao|fe)\b/, { alturaMm: 112 }, 58),
+  comSimboloNaFrente('asas-de-anjo', 'Asas de anjo', 'asas', /\basas?\b/, {}, 80),
 ];
 
 const RASCUNHOS: Rascunho[] = [
@@ -240,6 +581,61 @@ const RASCUNHOS: Rascunho[] = [
       ...CUIA,
       corpo: 'perna_dobrada',
       enfeites: [olhosFelizes(19, 62, 16), sorriso(47, 22), bola(33, 50, 13, 0.7, 1.6)],
+    },
+  },
+  ...ESPIRITUAIS,
+  {
+    id: 'elefantinho-sentado',
+    nome: 'Elefantinho sentado',
+    categoria: 'inteiros',
+    palavras: /\belefant\w+/,
+    vaso: {
+      ...CABECA,
+      corpo: 'bichinho_pompom',
+      enfeites: [
+        olhosFelizes(24, 56, 18),
+        bola(0, 48, 20, 1.1, 8),
+        bola(0, 28, 15, 1.4, 9),
+        bola(76, 52, 46, 1.2, 4.5),
+        bola(38, 40, 14, 0.7, 1.6),
+      ],
+    },
+  },
+  {
+    id: 'pandinha-sentado',
+    nome: 'Pandinha sentado',
+    categoria: 'inteiros',
+    palavras: /\bpand\w+/,
+    vaso: {
+      ...CABECA,
+      corpo: 'bichinho_pompom',
+      enfeites: [
+        { peca: 'orelha_redonda', angulo: 52, tamanho: 40, proporcao: 0.85, par: true },
+        bola(23, 54, 25, 1.2, 2, -24),
+        bola(22, 56, 9, 1.1, 4.6),
+        bola(0, 41, 14, 0.7, 4),
+        sorriso(32, 14),
+      ],
+    },
+  },
+  {
+    id: 'unicornio-sentado',
+    nome: 'Unicórnio sentado',
+    categoria: 'inteiros',
+    palavras: /\bunicorni\w+/,
+    vaso: {
+      ...CABECA,
+      corpo: 'bichinho',
+      enfeites: [
+        { peca: 'orelha_pontuda', angulo: 0, tamanho: 20, proporcao: 2.3 },
+        { peca: 'orelha_pontuda', angulo: 48, tamanho: 30, proporcao: 1.05, par: true },
+        olhosFelizes(25, 57, 19),
+        bola(0, 32, 40, 0.65, 4),
+        bola(8, 35, 5, 1.2, 5.6),
+        bola(16, 86, 18, 0.8, 4),
+        bola(38, 42, 13, 0.7, 1.6),
+        { peca: 'estrela', altura: -24, tamanho: 22, relevo: 4 },
+      ],
     },
   },
   {
@@ -411,6 +807,239 @@ const RASCUNHOS: Rascunho[] = [
         { peca: 'arco', altura: 48, tamanho: 48, proporcao: 0.6, relevo: 1.8 },
         bola(44, 52, 13, 0.7, 1.6),
         patas(32),
+      ],
+    },
+  },
+  {
+    id: 'pinguim',
+    nome: 'Pinguim',
+    categoria: 'bichos',
+    palavras: /\bpingui\w+/,
+    vaso: {
+      ...CORPO,
+      alturaMm: 108,
+      barrigaMm: 12,
+      enfeites: [
+        { peca: 'coracao', altura: 50, tamanho: 76, proporcao: 0.95, relevo: 1.4 },
+        bola(15, 63, 10, 1.2, 3.6),
+        bola(0, 53, 14, 0.75, 6),
+        bola(36, 53, 11, 0.7, 2.6),
+        bola(82, 42, 24, 2.2, 3.5, 10),
+        patas(26),
+      ],
+    },
+  },
+  {
+    id: 'leaozinho',
+    nome: 'Leãozinho',
+    categoria: 'bichos',
+    palavras: /\b(leao|leaozinho|leoa)\b/,
+    vaso: {
+      ...CORPO,
+      enfeites: [
+        { peca: 'faixa_fofa', altura: 88, tamanho: 21, relevo: 6 },
+        bola(66, 62, 28, 1, 6),
+        bola(70, 38, 28, 1, 6),
+        olhos(20, 62, 12),
+        bola(6.5, 42, 15, 0.85, 3.4),
+        bola(0, 51, 11, 0.7, 5),
+        patas(26),
+      ],
+    },
+  },
+  {
+    id: 'dinossauro',
+    nome: 'Dinossauro',
+    categoria: 'bichos',
+    palavras: /\b(dino\w*|dragao|dragaozinho)\b/,
+    vaso: {
+      ...CORPO,
+      enfeites: [
+        ...[-160, 180, 160, 130, -130].map(
+          (angulo): E => ({ peca: 'orelha_pontuda', angulo, tamanho: 26, proporcao: 0.9 }),
+        ),
+        olhos(26, 66, 14),
+        bola(6, 50, 5, 1, 2),
+        { peca: 'arco', altura: 38, tamanho: 48, proporcao: 0.55, relevo: 1.8 },
+        bola(42, 46, 13, 0.7, 1.6),
+        patas(30),
+      ],
+    },
+  },
+  {
+    id: 'robozinho',
+    nome: 'Robozinho',
+    categoria: 'temas',
+    palavras: /\brobo\w*/,
+    vaso: {
+      ...CORPO,
+      formato: 'quadrado',
+      barrigaMm: 0,
+      diametroTopoMm: 98,
+      diametroBaseMm: 90,
+      enfeites: [
+        { peca: 'circulo', angulo: 19, altura: 64, tamanho: 25, relevo: 3, par: true },
+        { peca: 'circulo', angulo: 19, altura: 64, tamanho: 11, relevo: 5, par: true },
+        { peca: 'retangulo', altura: 34, tamanho: 44, proporcao: 0.32, relevo: 2 },
+        ...[-14, 0, 14].map(
+          (angulo): E => ({
+            peca: 'retangulo',
+            angulo,
+            altura: 34,
+            tamanho: 7,
+            proporcao: 1.3,
+            relevo: 3.6,
+          }),
+        ),
+        { peca: 'circulo', angulo: 90, altura: 50, tamanho: 26, relevo: 5, par: true },
+      ],
+    },
+  },
+  {
+    id: 'cacto',
+    nome: 'Cacto feliz',
+    categoria: 'temas',
+    palavras: /\bcact\w+/,
+    vaso: {
+      ...CORPO,
+      textura: { tipo: 'canelada', quantidade: 14, profundidadeMm: 2 },
+      enfeites: [
+        olhosFelizes(19, 58, 17),
+        sorriso(42, 18),
+        { peca: 'coracao', angulo: 34, altura: 84, tamanho: 18, relevo: 3.5 },
+      ],
+    },
+  },
+  {
+    id: 'espaco',
+    nome: 'Espaço',
+    categoria: 'temas',
+    palavras: /\b(espac\w+|planetas?|galaxia|astronaut\w+)\b/,
+    vaso: {
+      ...SERENO,
+      enfeites: [
+        bola(0, 50, 46, 1, 4),
+        { peca: 'circulo', altura: 50, tamanho: 80, proporcao: 0.18, girar: 18, relevo: 5.5 },
+        bola(62, 70, 15, 1, 4),
+        { peca: 'lua', angulo: -78, altura: 34, tamanho: 24 },
+        { peca: 'estrela', angulo: 42, altura: 24, tamanho: 11, par: true },
+        { peca: 'estrela', angulo: -40, altura: 80, tamanho: 9 },
+        { peca: 'estrela', angulo: 130, altura: 56, tamanho: 13, par: true },
+      ],
+    },
+  },
+  {
+    id: 'coroa',
+    nome: 'Coroa',
+    categoria: 'temas',
+    palavras: /\b(coroa|rei|rainha|princesa|principe)\b/,
+    vaso: {
+      ...CORPO,
+      alturaMm: 74,
+      barrigaMm: 0,
+      diametroBaseMm: 88,
+      enfeites: [
+        ...coroaDe(10, 30, 0.85),
+        filete(8, 13),
+        filete(92, 7),
+        ...Array.from(
+          { length: 10 },
+          (_, i): E => ({
+            ...bola(0, 48, 14, 1.2, 4),
+            angulo: ((36 * i + 180) % 360) - 180,
+          }),
+        ),
+      ],
+    },
+  },
+  {
+    id: 'folhagem',
+    nome: 'Folhagem',
+    categoria: 'temas',
+    palavras: /\b(folhas?|folhagem|tropical|selva)\b/,
+    vaso: {
+      ...SERENO,
+      enfeites: Array.from({ length: 10 }, (_, i) => i).flatMap((i): E[] => [
+        {
+          peca: 'folha',
+          angulo: ((36 * i + 180) % 360) - 180,
+          altura: 32,
+          tamanho: 24,
+          proporcao: 2,
+          relevo: 1.8,
+        },
+        {
+          peca: 'folha',
+          angulo: ((36 * i + 198) % 360) - 180,
+          altura: 68,
+          tamanho: 24,
+          proporcao: 2,
+          relevo: 1.8,
+        },
+      ]),
+    },
+  },
+  {
+    id: 'coracoes',
+    nome: 'Corações',
+    categoria: 'temas',
+    palavras: /\bcoracoes\b/,
+    vaso: {
+      ...SERENO,
+      enfeites: Array.from({ length: 8 }, (_, i) => i).flatMap((i): E[] => [
+        { peca: 'coracao', angulo: ((45 * i + 180) % 360) - 180, altura: 70, tamanho: 20 },
+        { peca: 'coracao', angulo: ((45 * i + 202) % 360) - 180, altura: 32, tamanho: 26 },
+      ]),
+    },
+  },
+  {
+    id: 'caveirinha',
+    nome: 'Caveirinha mexicana',
+    categoria: 'festas',
+    palavras: /\b(caveir\w+|mexican\w+|catrina)\b/,
+    vaso: {
+      ...CORPO,
+      alturaMm: 104,
+      diametroBaseMm: 70,
+      barrigaMm: 13,
+      enfeites: [
+        { peca: 'chakra', angulo: 22, altura: 58, tamanho: 32, relevo: 2, par: true },
+        { peca: 'coracao', altura: 44, tamanho: 13, girar: 180, relevo: 2 },
+        { peca: 'arco', altura: 27, tamanho: 48, proporcao: 0.5, relevo: 1.8 },
+        ...[
+          [0, 22],
+          [9, 23],
+          [18, 27],
+        ].map(
+          ([angulo = 0, altura = 0]): E => ({
+            peca: 'retangulo',
+            angulo,
+            altura,
+            tamanho: 2.8,
+            proporcao: 4.4,
+            relevo: 3,
+            par: true,
+          }),
+        ),
+        { peca: 'lotus', altura: 84, tamanho: 36, relevo: 1.8 },
+        { peca: 'gota', angulo: 52, altura: 36, tamanho: 12, girar: 20, par: true },
+        { peca: 'estrela', angulo: 48, altura: 80, tamanho: 10, par: true },
+      ],
+    },
+  },
+  {
+    id: 'dia-das-maes',
+    nome: 'Dia das Mães',
+    categoria: 'festas',
+    palavras: /\b(dia das maes|mae|mamae)\b/,
+    vaso: {
+      ...SERENO,
+      enfeites: [
+        { peca: 'coracao', altura: 52, tamanho: 60, relevo: 2 },
+        ...[52, 84, 116, 148].flatMap((angulo): E[] => [
+          { peca: 'coracao', angulo, altura: 68, tamanho: 14, par: true },
+          { peca: 'coracao', angulo: angulo + 14, altura: 34, tamanho: 18, par: true },
+        ]),
       ],
     },
   },
@@ -602,12 +1231,11 @@ const RASCUNHOS: Rascunho[] = [
 
 export const MODELOS: Modelo[] = RASCUNHOS.map((m) => ({ ...m, vaso: esquemaVaso.parse(m.vaso) }));
 
-const temFigura = (v: Vaso) => v.enfeites.length > 0;
-const ehFigura = (v: Vaso) => temFigura(v) || v.corpo !== 'nenhum';
+const ehFigura = (v: Vaso) => v.enfeites.length > 0 || v.corpo !== 'nenhum';
 
 /** Nome e logo dividem a altura quando os dois existem, para um não cobrir o outro. */
 function arrumar(v: Vaso): Vaso {
-  const angulo = temFigura(v) ? 180 : 0; // com carinha na frente, a marca vai para trás
+  const angulo = v.enfeites.length > 0 ? 180 : 0; // com carinha na frente, a marca vai para trás
   const juntos = v.nome.texto.trim() !== '' && v.logo !== null;
   return {
     ...v,
@@ -637,6 +1265,16 @@ export function comNome(v: Vaso, texto: string): Vaso {
   const novo = { ...v, nome: { ...v.nome, texto: limpo } };
   return !v.nome.texto.trim() === !limpo.trim() ? novo : arrumar(novo);
 }
+
+/** Põe um símbolo no vaso: na frente, ou atrás quando já há uma carinha. */
+export function comSimbolo(v: Vaso, peca: Simbolo | null): Vaso {
+  const resto = v.enfeites.filter((e) => !ehSimbolo(e.peca));
+  if (!peca) return arrumar({ ...v, enfeites: resto });
+  const angulo = resto.length > 0 ? 180 : 0;
+  const enfeite = esquemaEnfeite.parse({ peca, angulo, altura: 52, tamanho: 50, relevo: 2.4 });
+  return arrumar({ ...v, enfeites: [...resto, enfeite] });
+}
+export const simboloDe = (v: Vaso) => v.enfeites.find((e) => ehSimbolo(e.peca))?.peca;
 
 export function comLogo(v: Vaso, contornos: number[][] | null): Vaso {
   const logo = contornos && esquemaLogo.parse({ ...v.logo, contornos });

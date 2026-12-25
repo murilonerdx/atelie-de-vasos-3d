@@ -1,12 +1,13 @@
 // Enfeites: peças que saltam da parede ou sobem da borda. Todas nascem dentro da parede e crescem
 // a no máximo 45 graus, para imprimir sem suporte.
-import { type Enfeite, PECAS_DA_BORDA, type Peca, type Vaso } from '@atelie/contratos';
+import { type Enfeite, ehSimbolo, PECAS_DA_BORDA, type Peca, type Vaso } from '@atelie/contratos';
 import { alturaDoCorpo } from './corpos.ts';
 import letras from './letras.json' with { type: 'json' };
 import type { Guardar, Motor, Solido } from './motor.ts';
 import type { Qualidade } from './pecas.ts';
 import { solido } from './pecas.ts';
 import { contorno, raioDeDentro, raioNominal, recuoMaximo, TAU } from './perfil.ts';
+import { desenharSimbolo } from './simbolos.ts';
 
 type Recorte = InstanceType<Motor['CrossSection']>;
 type Ponto = [number, number];
@@ -143,18 +144,18 @@ export function montarEnfeites(
   };
 
   /** Desenho plano em relevo: reto em cima e com rampa embaixo, para não ficar no ar. */
-  const relevo = (cs: Recorte, angulo: number, z0: number, salto: number) => {
+  const relevo = (cs: Recorte, angulo: number, z0: number, salto: number, degrau = 0.6) => {
     // Tira riscos finos demais para o bico.
     const f = TRACO_MINIMO_MM / 2;
     const firme = g(g(g(cs.offset(-f, 'Round')).offset(f, 'Round')).simplify(0.03));
     if (firme.isEmpty()) return null;
     const { min, max } = firme.bounds();
-    const subida = 1.3 / (1 - abertura(z0, (max[1] - min[1]) / 2));
+    const subida = 1.3 / (1 - abertura(z0, (max[1] - min[1]) / 2 + salto * 2));
     const placa = g(
       g(g(firme.extrude(salto + raiz)).translate([0, 0, -raiz])).refineToLength(passo),
     );
     // Cada cópia menos inclinada preenche o vão que a seguinte deixa em cima.
-    const n = Math.min(12, Math.ceil(((salto + fundoDaTextura) * subida) / 0.6));
+    const n = Math.min(12, Math.ceil(((salto + fundoDaTextura) * subida) / degrau));
     const copias = Array.from({ length: n + 1 }, (_, k) =>
       enrolar(placa, angulo, z0, salto, (subida * k) / n),
     );
@@ -226,6 +227,8 @@ export function montarEnfeites(
         g(g(g(CrossSection.circle(1, 48)).scale([rx, ry])).translate([0, y]));
       if (e.peca === 'orelha_pontuda')
         cs = g(CrossSection.hull([base(w / 2), elipse(w * 0.07, w * 0.07, h - w * 0.07)]));
+      else if (e.peca === 'aureola')
+        cs = g(CrossSection.hull([base(w * 0.36), elipse(w / 2, h / 2, h * 0.36)]));
       else if (e.peca === 'orelha_redonda')
         cs = g(CrossSection.hull([base(w * 0.43), elipse(w / 2, h / 2, h * 0.32)]));
       else cs = g(CrossSection.hull([base(w * 0.3), elipse(w / 2, h / 2, h / 2)]));
@@ -257,6 +260,14 @@ export function montarEnfeites(
   const guardar = (s: Solido | null) => {
     if (s && !s.isEmpty()) partes.push(s);
   };
+  // Em vaso redondo, a mesma peça em outro ângulo é a mesma peça girada: não recalcula.
+  const prontas = new Map<string, Solido | null>();
+  const repetir = (chave: string, angulo: number, criar: (angulo: number) => Solido | null) => {
+    if (p.formato !== 'redondo') return criar(angulo);
+    const pronta = prontas.get(chave) ?? criar(0);
+    prontas.set(chave, pronta);
+    return pronta && g(pronta.rotate([0, 0, angulo]));
+  };
   for (const e of p.enfeites) {
     const w = (W * e.tamanho) / 100;
     const salto = Math.max(RELEVO_MINIMO_MM, (W * e.relevo) / 100);
@@ -269,12 +280,16 @@ export function montarEnfeites(
     for (const lado of lados) {
       const angulo = e.angulo * lado;
       const girar = e.girar * lado;
+      const chave = JSON.stringify([e.peca, z0, w, e.proporcao, girar, salto, lado]);
       if (PECAS_DA_BORDA.includes(e.peca)) guardar(daBorda(e, angulo, w, girar));
-      else if (e.peca === 'bola') guardar(bola(e, angulo, girar, z0, w, salto));
+      else if (e.peca === 'bola')
+        guardar(repetir(chave, angulo, (a) => bola(e, a, girar, z0, w, salto)));
       else {
-        const plano = g(CrossSection.nonZero([PLANAS[e.peca] as Ponto[]]));
+        const plano = ehSimbolo(e.peca)
+          ? desenharSimbolo(motor, e.peca, g)
+          : g(CrossSection.nonZero([PLANAS[e.peca] as Ponto[]]));
         const cs = g(g(plano.scale([w * lado, w * e.proporcao])).rotate(girar));
-        guardar(relevo(cs, angulo, z0, salto));
+        guardar(repetir(chave, angulo, (a) => relevo(cs, a, z0, salto, 0.7)));
       }
     }
   }

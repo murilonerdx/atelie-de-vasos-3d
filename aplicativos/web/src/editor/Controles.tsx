@@ -1,21 +1,24 @@
 import {
   aplicarModelo,
-  CATEGORIAS,
   CORPOS,
   type CorDisponivel,
   comNome,
+  comSimbolo,
   ehCachepo,
   FAIXAS,
   FORMATOS,
   LIMITE_NOME,
   type Material,
-  MODELOS,
   modeloDe,
+  SIMBOLOS,
+  type Simbolo,
+  simboloDe,
   type TIPOS_TEXTURA,
   type Vaso,
 } from '@atelie/contratos';
 import { type ReactNode, useEffect, useId, useState } from 'react';
 import { Botao, CampoTexto } from '../componentes/basicos.tsx';
+import { useFiltroModelos } from '../componentes/modelos.tsx';
 import type { Visao } from './CenaVaso.tsx';
 import { EnviarLogo } from './EnviarLogo.tsx';
 import { useEditor } from './estado.ts';
@@ -181,34 +184,86 @@ export interface Secao {
   detalhe?: true;
 }
 
-function Galeria() {
+function Cartao({
+  imagem,
+  nome,
+  ativo,
+  aoEscolher,
+}: {
+  imagem: string;
+  nome: string;
+  ativo: boolean;
+  aoEscolher: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={ativo}
+      onClick={aoEscolher}
+      className="flex h-full w-full flex-col items-center rounded-painel bg-fundo p-1.5 text-center text-14 ring-texto transition-shadow hover:ring-1 aria-pressed:ring-2"
+    >
+      <img src={imagem} alt="" loading="lazy" className="aspect-square w-full object-contain" />
+      {nome}
+    </button>
+  );
+}
+
+function Galeria({ aoEscolher }: { aoEscolher: () => void }) {
   const { vaso, trocar } = useEditor();
-  const atual = modeloDe(vaso)?.id;
-  return Object.entries(CATEGORIAS).map(([id, nome]) => (
-    <div key={id}>
-      <h3 className="mb-2 text-16">{nome}</h3>
+  const atual = modeloDe(vaso);
+  const { filtro, modelos } = useFiltroModelos(atual?.categoria);
+  return (
+    <>
+      {filtro}
       <ul className="grid grid-cols-3 gap-2">
-        {MODELOS.filter((m) => m.categoria === id).map((m) => (
+        {modelos.map((m) => (
           <li key={m.id}>
-            <button
-              type="button"
-              aria-pressed={m.id === atual}
-              onClick={() => trocar(aplicarModelo(m, vaso))}
-              className="flex h-full w-full flex-col items-center rounded-painel bg-fundo p-1.5 text-center text-14 ring-texto transition-shadow hover:ring-1 aria-pressed:ring-2"
-            >
-              <img
-                src={`/modelos/${m.id}.png`}
-                alt=""
-                loading="lazy"
-                className="aspect-square w-full object-contain"
-              />
-              {m.nome}
-            </button>
+            <Cartao
+              imagem={`/modelos/${m.id}.png`}
+              nome={m.nome}
+              ativo={m.id === atual?.id}
+              aoEscolher={() => {
+                trocar(aplicarModelo(m, vaso));
+                aoEscolher();
+              }}
+            />
           </li>
         ))}
       </ul>
-    </div>
-  ));
+    </>
+  );
+}
+
+/** Põe um símbolo em qualquer vaso. */
+function Simbolos({ olhar }: { olhar: (v: Visao) => void }) {
+  const { vaso, trocar } = useEditor();
+  const atual = simboloDe(vaso);
+  const escolher = (s: Simbolo | null) => {
+    const novo = comSimbolo(vaso, s);
+    trocar(novo);
+    const onde = novo.enfeites.find((e) => e.peca === s)?.angulo;
+    olhar(onde === 180 ? 'atras' : 'frente');
+  };
+  return (
+    <>
+      <p className="text-14 text-suave">
+        O símbolo sai em relevo. Se o vaso já tem carinha, ele vai na parte de trás.
+      </p>
+      {atual && <Botao onClick={() => escolher(null)}>Tirar o símbolo</Botao>}
+      <ul className="grid grid-cols-3 gap-2">
+        {(Object.keys(SIMBOLOS) as Simbolo[]).map((s) => (
+          <li key={s}>
+            <Cartao
+              imagem={`/simbolos/${s}.svg`}
+              nome={SIMBOLOS[s]}
+              ativo={s === atual}
+              aoEscolher={() => escolher(s)}
+            />
+          </li>
+        ))}
+      </ul>
+    </>
+  );
 }
 
 const DESENHO_FORMATO: Record<keyof typeof FORMATOS, string> = {
@@ -233,7 +288,8 @@ export function useSecoes(
   const furos = (x: Partial<Vaso['furos']>, chave: string) =>
     mudar({ furos: { ...v.furos, ...x } }, chave);
   return [
-    { id: 'modelo', nome: 'Modelos', conteudo: <Galeria /> },
+    { id: 'modelo', nome: 'Modelos', conteudo: <Galeria aoEscolher={() => olhar('livre')} /> },
+    { id: 'simbolo', nome: 'Símbolos', conteudo: <Simbolos olhar={olhar} /> },
     {
       id: 'nome',
       nome: 'Nome e logo',
@@ -278,7 +334,7 @@ export function useSecoes(
             />
           )}
           {v.enfeites.length > 0 && (
-            <Botao onClick={() => trocar({ ...v, enfeites: [] })}>Tirar a carinha do vaso</Botao>
+            <Botao onClick={() => trocar({ ...v, enfeites: [] })}>Tirar os enfeites do vaso</Botao>
           )}
         </>
       ),

@@ -72,6 +72,14 @@ export function solido(motor: Motor, aneis: Anel[], seg: number): Solido {
   );
 }
 
+/** A união deixa farelos menores que uma gota do bico. Pedaço maior que isso continua reprovando. */
+const FARELO_MM3 = 0.5;
+function semLascas(motor: Motor, s: Solido, g: Guardar) {
+  const partes = s.decompose().map((x) => g(x));
+  if (partes.length === 1) return s;
+  return g(motor.Manifold.union(partes.filter((x) => x.volume() > FARELO_MM3)));
+}
+
 function montarVaso(motor: Motor, p: Vaso, qualidade: Qualidade, g: Guardar) {
   const { Manifold } = motor;
   const seg = divisoes(p, qualidade);
@@ -112,11 +120,10 @@ function montarVaso(motor: Motor, p: Vaso, qualidade: Qualidade, g: Guardar) {
     corpo = g(corpo.subtract(g(furo.translate([orbita * Math.cos(a), orbita * Math.sin(a), -1]))));
   }
   const enfeites = montarEnfeites(motor, p, qualidade, g);
-  const cabeca = enfeites ? g(corpo.add(g(enfeites.subtract(vazio)))) : corpo;
+  const cabeca = enfeites ? semLascas(motor, g(corpo.add(g(enfeites.subtract(vazio)))), g) : corpo;
   const figura = montarCorpo(motor, p, qualidade, g);
   if (!figura) return { corpo, vaso: cabeca, vazioMm3: 0 };
-  // Os furos são abertos de novo no fim: nenhum enfeite pode tampar a saída da água.
-  const inteira = g(figura.add(g(cabeca.translate([0, 0, alturaDoCorpo(p)]))));
+  const inteira = semLascas(motor, g(figura.add(g(cabeca.translate([0, 0, alturaDoCorpo(p)])))), g);
   return { corpo, vaso: inteira, vazioMm3: volumeVazio(figura) };
 }
 

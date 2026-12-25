@@ -11,6 +11,41 @@ export const FORMATOS = {
 } as const;
 export type Formato = keyof typeof FORMATOS;
 
+/** Símbolos espirituais, de várias tradições. Vão em relevo em qualquer vaso. */
+export const SIMBOLOS = {
+  lotus: 'Flor de lótus',
+  mandala: 'Mandala',
+  chakra: 'Chakra',
+  om: 'Om',
+  yin_yang: 'Yin-yang',
+  roda_do_dharma: 'Roda do Dharma',
+  hamsa: 'Hamsá',
+  olho_grego: 'Olho grego',
+  terceiro_olho: 'Terceiro olho',
+  lua: 'Lua',
+  sol: 'Sol',
+  lua_estrela: 'Lua e estrela',
+  flor_da_vida: 'Flor da vida',
+  arvore_da_vida: 'Árvore da vida',
+  cruz: 'Cruz',
+  pomba: 'Pomba da paz',
+  nossa_senhora: 'Nossa Senhora',
+  sagrado_coracao: 'Sagrado Coração',
+  terco: 'Terço',
+  peixe: 'Peixe cristão',
+  asas: 'Asas de anjo',
+  hexagrama: 'Estrela de Davi',
+  pentagrama: 'Pentagrama',
+  triquetra: 'Triquetra',
+  ankh: 'Ankh',
+  buzio: 'Búzio',
+  arco_e_flecha: 'Arco e flecha',
+  machado_duplo: 'Machado duplo',
+  vela: 'Vela',
+} as const;
+export type Simbolo = keyof typeof SIMBOLOS;
+export const ehSimbolo = (peca: string): peca is Simbolo => Object.hasOwn(SIMBOLOS, peca);
+
 /** Peças que o núcleo sabe desenhar sobre o vaso. Figuras são combinações destas peças. */
 export const PECAS = {
   bola: 'Bolinha',
@@ -29,6 +64,8 @@ export const PECAS = {
   orelha_redonda: 'Orelha redonda',
   orelha_longa: 'Orelha comprida',
   galhada: 'Chifre de rena',
+  aureola: 'Auréola',
+  ...SIMBOLOS,
 } as const;
 export type Peca = keyof typeof PECAS;
 /** Nascem da borda para cima; a altura não se aplica. */
@@ -37,6 +74,7 @@ export const PECAS_DA_BORDA: readonly Peca[] = [
   'orelha_redonda',
   'orelha_longa',
   'galhada',
+  'aureola',
 ];
 
 const chaves = <T extends object>(o: T) => Object.keys(o) as [keyof T & string];
@@ -100,6 +138,8 @@ export const CORPOS = {
   bichinho_pompom: 'Bichinho sentado, rabo de pompom',
   sentado: 'Bonequinho sentado',
   perna_dobrada: 'Bonequinho de perna dobrada',
+  meditando: 'Meditando, pernas cruzadas',
+  anjinho: 'Anjinho sentado, com asas',
 } as const;
 export type Corpo = keyof typeof CORPOS;
 export const esquemaCorpo = z.enum(chaves(CORPOS)).default('nenhum');

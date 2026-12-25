@@ -6,7 +6,9 @@ import { carregarMotor, codificarPNG, conferir, corDeHex, desenhar } from '@atel
 const [pasta = 'aplicativos/web/public/modelos', ...ids] = process.argv.slice(2);
 const CORES = {
   inteiros: '#d9a07c',
+  espirituais: '#c9b18a',
   bichos: '#e0a37e',
+  temas: '#86a3a0',
   festas: '#cf5b4a',
   formatos: '#7fa08a',
   classicos: '#8c9fc4',

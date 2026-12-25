@@ -1,9 +1,11 @@
 import { alvosDeToque, expect, foto, semRolagemLateral, test } from './apoio.ts';
 
 const abrirAba = async (page: import('@playwright/test').Page, nome: string) => {
-  const aba = page.getByRole('tab', { name: nome });
-  if (await page.getByRole('tablist').count()) await aba.click();
-  else {
+  if (await page.getByRole('tablist').count()) {
+    // No celular, os ajustes finos ficam juntos.
+    const fino = ['Forma', 'Textura', 'Furo e pratinho'].includes(nome);
+    await page.getByRole('tab', { name: fino ? 'Detalhes' : nome }).click();
+  } else {
     const grupo = page.locator('details', { has: page.locator('summary', { hasText: nome }) });
     if (!(await grupo.evaluate((d: HTMLDetailsElement) => d.open)))
       await grupo.locator('summary').click();
@@ -19,6 +21,7 @@ test('cria um vaso, corta ao meio, desfaz e pede', async ({ page }) => {
   await page.waitForTimeout(1500);
   await foto(page, 'editor', false);
 
+  await abrirAba(page, 'Tamanho');
   const altura = page.getByLabel('Altura, digitar o valor');
   await altura.fill('140');
   await altura.press('Enter');
@@ -55,6 +58,7 @@ test('cria um vaso, corta ao meio, desfaz e pede', async ({ page }) => {
 test('vaso reprovado não pode ser pedido, e um botão resolve', async ({ page }) => {
   await page.goto('/criar');
   await expect(page.getByText('Pronto para imprimir')).toBeVisible();
+  await abrirAba(page, 'Tamanho');
   const altura = page.getByLabel('Altura, digitar o valor');
   await altura.fill('50');
   await altura.press('Enter');
@@ -101,4 +105,43 @@ test('sem 3D no aparelho, mostra uma imagem e mantém os controles', async ({ pa
   await expect(page.getByAltText('Seu vaso visto de frente')).toBeVisible();
   await expect(page.getByText('Pronto para imprimir')).toBeVisible();
   await foto(page, 'editor-sem-3d', false);
+});
+
+test('escolhe o gatinho, põe um nome e pede', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await semRolagemLateral(page);
+  await alvosDeToque(page);
+  await page.waitForTimeout(800);
+  await foto(page, 'inicio');
+  await page.goto('/criar');
+  await expect(page.getByText('Pronto para imprimir')).toBeVisible();
+  await page.getByRole('button', { name: 'Gatinho sentado' }).click();
+  await expect(page.getByRole('button', { name: 'Gatinho sentado' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.getByText('166 mm de altura')).toBeVisible();
+  await expect(page.getByText('Pronto para imprimir')).toBeVisible();
+  await page.waitForTimeout(1500);
+  await foto(page, 'editor-gatinho', false);
+  await abrirAba(page, 'Símbolos');
+  await page.getByRole('button', { name: 'Flor de lótus' }).click();
+  await page.waitForTimeout(2500);
+  await expect(page.getByText('Pronto para imprimir')).toBeVisible();
+  await foto(page, 'editor-simbolo', false);
+  await page.getByRole('button', { name: 'Tirar o símbolo' }).click();
+  await abrirAba(page, 'Nome e logo');
+  await semRolagemLateral(page);
+  await alvosDeToque(page);
+  await page.getByLabel('Nome em relevo').fill('Mimi ♥');
+  await page.waitForTimeout(2500);
+  await expect(page.getByText('Pronto para imprimir')).toBeVisible();
+  await foto(page, 'editor-nome', false);
+  await abrirAba(page, 'Furo e pratinho');
+  await expect(page.getByText('A água atravessa o corpo')).toBeVisible();
+  await page.getByRole('button', { name: 'Pedir', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Pedir vaso' })).toBeVisible();
+  await expect(page.getByText('com pratinho')).toBeHidden();
+  await foto(page, 'pedir-gatinho');
 });

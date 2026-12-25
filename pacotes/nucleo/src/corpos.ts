@@ -87,6 +87,23 @@ export function montarCorpo(
     }
   };
 
+  /** Penas que sobem a mais de 50 graus, saindo das costas. */
+  const asas = () =>
+    [-1, 1].flatMap((l) =>
+      (
+        [
+          [57, 52],
+          [68, 56],
+          [79, 56],
+        ] as const
+      ).map(([graus, comp]) => {
+        const a = (graus * Math.PI) / 180;
+        const de: P3 = [l * 7, 15, H * 0.3];
+        const ate: P3 = [l * (7 + comp * Math.cos(a)), 20, H * 0.3 + comp * Math.sin(a)];
+        return g(Manifold.hull([bola(de, [5, 4, 5]), bola(ate, [7, 3.2, 7])]));
+      }),
+    );
+
   if (ehBichinho(p)) {
     partes.push(
       g(
@@ -127,19 +144,37 @@ export function montarCorpo(
     ];
     const aneis = perfil.map(([t, r]) => ({ z: t * H * u, giro: 0, r: () => r * u }));
     partes.push(g(solido(motor, aneis, seg * 2)));
+    const medita = p.corpo === 'meditando';
     for (const l of [-1, 1]) {
-      partes.push(membro([l * 12, 1, H * 0.74], 5.5, [l * 33, 5, 7], 5));
-      partes.push(assentada([l * 34, 3, 4], [6, 8, 5]));
+      // Meditando, as mãos descansam sobre os joelhos.
+      const mao: P3 = medita ? [l * 28, -9, 16] : [l * 33, 5, 7];
+      partes.push(membro([l * 12, 1, H * 0.74], 5.5, mao, 5));
+      partes.push(
+        medita ? bola([l * 29, -12, 16], [6, 7, 5]) : assentada([l * 34, 3, 4], [6, 8, 5]),
+      );
     }
-    const perna = 8.5;
-    deitado(
-      [
-        [-9, -8],
-        [-17, -62],
-      ],
-      perna,
-    );
-    if (p.corpo === 'sentado')
+    const perna = medita ? 9.5 : 8.5;
+    if (p.corpo === 'anjinho') partes.push(...asas());
+    if (medita)
+      for (const l of [-1, 1]) {
+        deitado(
+          [
+            [l * 14, 4],
+            [l * 33, -11],
+            [l * -4, l > 0 ? -34 : -27],
+          ],
+          perna,
+        );
+      }
+    else
+      deitado(
+        [
+          [-9, -8],
+          [-17, -62],
+        ],
+        perna,
+      );
+    if (p.corpo === 'sentado' || p.corpo === 'anjinho')
       deitado(
         [
           [9, -8],
@@ -147,7 +182,7 @@ export function montarCorpo(
         ],
         perna,
       );
-    else
+    else if (p.corpo === 'perna_dobrada')
       deitado(
         [
           [9, -8],
