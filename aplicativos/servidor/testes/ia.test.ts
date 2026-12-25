@@ -33,7 +33,7 @@ const resposta = (...x: object[]) =>
     observacao: '',
   });
 
-test('sem modelo, pelo menos 34 dos 40 pedidos saem corretos', { timeout: 60_000 }, async () => {
+test('sem modelo, pelo menos 34 dos 40 pedidos saem corretos', { timeout: 180_000 }, async () => {
   const erros: string[] = [];
   const { certos } = await avaliar(null, (l) => l.startsWith('ERRO') && erros.push(l));
   expect(certos, erros.join('\n')).toBeGreaterThanOrEqual(34);

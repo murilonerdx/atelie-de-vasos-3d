@@ -1,6 +1,6 @@
-import type { AreaUtil, Vaso, Verificacao } from '@atelie/contratos';
-import type { Correcao } from '@atelie/nucleo';
-import type { Montagem, Tarefa } from './trabalhador.ts';
+import type { AreaUtil, CorDisponivel, Vaso, Verificacao } from '@atelie/contratos';
+import type { Correcao, PedidoInvencao } from '@atelie/nucleo';
+import type { Ideia, Montagem, Tarefa } from './trabalhador.ts';
 
 let trabalhador: Worker | undefined;
 let proximo = 1;
@@ -64,6 +64,15 @@ export const corrigirVaso = (
     verificacao,
     correcao,
   });
+
+/** Nulo quando nenhuma tentativa passou na conferência. */
+export async function inventarVaso(p: PedidoInvencao & { cores: CorDisponivel[]; vez: number }) {
+  const r = await pedir<Ideia | null>({ tipo: 'inventar', ...p });
+  if (!r) return null;
+  const { invencao, cor, png } = r;
+  const blob = new Blob([png as Uint8Array<ArrayBuffer>], { type: 'image/png' });
+  return { ...invencao, cor, imagem: URL.createObjectURL(blob) };
+}
 
 export async function imagemDoVaso(vaso: Vaso, hex: string, tamanho = 360, cortar = false) {
   const png = await pedir<Uint8Array<ArrayBuffer>>({ tipo: 'imagem', vaso, hex, tamanho, cortar });

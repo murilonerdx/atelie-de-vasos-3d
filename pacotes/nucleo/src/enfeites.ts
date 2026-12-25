@@ -6,19 +6,24 @@ import letras from './letras.json' with { type: 'json' };
 import type { Guardar, Motor, Solido } from './motor.ts';
 import type { Qualidade } from './pecas.ts';
 import { solido } from './pecas.ts';
-import { contorno, raioDeDentro, raioNominal, recuoMaximo, TAU } from './perfil.ts';
+import { raioDeDentro, raioEnvelope, raioNominal, recuoMaximo, TAU } from './perfil.ts';
 import { desenharSimbolo } from './simbolos.ts';
 
 type Recorte = InstanceType<Motor['CrossSection']>;
 type Ponto = [number, number];
 
-const LETRAS = letras as unknown as Record<string, [number, number[][]]>;
-export const LETRAS_DISPONIVEIS = `${Object.keys(LETRAS).join('')}♥`;
+type Alfabeto = Record<string, [number, number[][]]>;
+const LETRAS = letras as unknown as Record<Vaso['nome']['letra'], Alfabeto>;
+export const LETRAS_DISPONIVEIS = `${Object.keys(LETRAS.redonda).join('')}♥`;
 /** Traço mais fino que isto some na impressão com bico de 0,4 mm. */
 const TRACO_MINIMO_MM = 0.9;
+/** Engrossa as letras de traço fino, que sumiriam na impressão. */
+const REFORCO_MM = { cursiva: 0, elegante: 0.2, mistica: 0.45, redonda: 0 };
 const RELEVO_MINIMO_MM = 0.8;
 /** O nome e a logo ocupam no máximo esta parte da volta. */
 const arcoMaximo = (p: Vaso) => Math.PI * (p.formato === 'coracao' ? 0.28 : 0.9);
+/** O nome inteiro precisa ser lido de frente, sem dar a volta no vaso. */
+const ARCO_DO_NOME = Math.PI * 0.62;
 /** A frente do coração é uma quina: ali a marca vai para o lado liso. */
 const desvioDaMarca = (p: Vaso) => (p.formato === 'coracao' ? 50 : 0);
 
@@ -27,7 +32,7 @@ export const temEnfeites = (p: Vaso) =>
 
 export const larguraMedia = (p: Vaso) => (p.diametroTopoMm + p.diametroBaseMm) / 2;
 
-const relevoDoNome = (largura: number) => Math.max(1.4, largura * 0.02);
+const relevoDoNome = (largura: number) => Math.max(1.3, largura * 0.016);
 
 const pontos = (n: number, f: (a: number) => Ponto): Ponto[] =>
   Array.from({ length: n }, (_, i) => f((i / n) * TAU));
@@ -85,6 +90,9 @@ const PLANAS: Partial<Record<Peca, Ponto[]>> = {
   ],
 };
 
+/** Para a tela mostrar a mesma forma que sai no vaso. */
+export const contornoDaPeca = (peca: Peca) => PLANAS[peca] ?? (PLANAS.circulo as Ponto[]);
+
 /** Galho: segmentos grossos, sempre subindo, para se sustentarem sozinhos. */
 const GALHOS: [Ponto, Ponto, number][] = [
   [[0, -0.1], [0.05, 0.45], 0.1],
@@ -105,10 +113,7 @@ export function montarEnfeites(
   const W = larguraMedia(p);
   const passo = qualidade === 'final' ? 2 : 4;
   const torcao = (p.torcaoGraus * Math.PI) / 180;
-  const envelope = (z: number, ang: number) => {
-    const t = Math.min(1, Math.max(0, z / H));
-    return raioNominal(p, t) * contorno(p, ang - torcao * t);
-  };
+  const envelope = (z: number, ang: number) => raioEnvelope(p, z, ang);
   /** Quanto a parede já se abre para fora naquele trecho, por milímetro de altura. */
   const abertura = (z: number, meia: number) => {
     if (z < 0) return 0; // peito do corpo: parede reta
@@ -256,6 +261,36 @@ export function montarEnfeites(
     return enrolar(g(placa.refineToLength(passo)), angulo, H);
   };
 
+  /**
+   * Asa de xícara ou bico de bule: um cano gordinho que sai da parede subindo e, na asa, volta.
+   * Nunca se deita mais de 45 graus, para se imprimir sem suporte.
+   */
+  const cano = (e: Enfeite, angulo: number, z0: number, w: number, grosso: number) => {
+    const h = Math.max(w * e.proporcao, w * (e.peca === 'alca' ? 2.6 : 1.3));
+    const centro = -Math.PI / 2 + (angulo * Math.PI) / 180;
+    const n = e.peca === 'alca' ? 18 : 10;
+    const topo = Math.min(H - grosso, z0 + h / 2);
+    const base = Math.max(grosso * 2, topo - h);
+    const seg = qualidade === 'final' ? 28 : 16;
+    const nos = Array.from({ length: n + 1 }, (_, i) => {
+      const u = i / n;
+      const z = base + (topo - base) * u;
+      const sai =
+        e.peca === 'alca'
+          ? (Math.sqrt(1.09) - Math.sqrt((2 * u - 1) ** 2 + 0.09)) / (Math.sqrt(1.09) - 0.3)
+          : u;
+      const parede = envelope(base, centro) + (envelope(topo, centro) - envelope(base, centro)) * u;
+      const raio = e.peca === 'alca' ? grosso : grosso * (1.7 - 0.8 * u);
+      const bolinha = g(Manifold.sphere(raio, seg));
+      return g(bolinha.translate([parede - raio + sai * w, 0, z]));
+    });
+    const inteiro = g(
+      Manifold.union(nos.slice(1).map((b, i) => g(Manifold.hull([nos[i] as Solido, b])))),
+    );
+    const pronto = e.peca === 'bico' ? g(inteiro.trimByPlane([0, 0, -1], -topo)) : inteiro;
+    return g(pronto.rotate([0, 0, (centro * 180) / Math.PI]));
+  };
+
   const partes: Solido[] = [];
   const guardar = (s: Solido | null) => {
     if (s && !s.isEmpty()) partes.push(s);
@@ -281,7 +316,8 @@ export function montarEnfeites(
       const angulo = e.angulo * lado;
       const girar = e.girar * lado;
       const chave = JSON.stringify([e.peca, z0, w, e.proporcao, girar, salto, lado]);
-      if (PECAS_DA_BORDA.includes(e.peca)) guardar(daBorda(e, angulo, w, girar));
+      if (e.peca === 'alca' || e.peca === 'bico') guardar(cano(e, angulo, z0, w, salto));
+      else if (PECAS_DA_BORDA.includes(e.peca)) guardar(daBorda(e, angulo, w, girar));
       else if (e.peca === 'bola')
         guardar(repetir(chave, angulo, (a) => bola(e, a, girar, z0, w, salto)));
       else {
@@ -296,7 +332,10 @@ export function montarEnfeites(
 
   const texto = p.nome.texto.trim();
   if (texto) {
+    const alfabeto = LETRAS[p.nome.letra];
     const contornos: Ponto[][] = [];
+    // Na cursiva, uma letra emenda na outra. Nas demais, um respiro evita que grudem no relevo.
+    const respiro = p.nome.letra === 'cursiva' ? 0 : 25;
     let x = 0;
     for (const c of texto.normalize('NFC')) {
       if (c === '♥') {
@@ -305,17 +344,24 @@ export function montarEnfeites(
         x += 800;
         continue;
       }
-      const [avanco, desenhos] = LETRAS[c] ?? LETRAS[' '] ?? [300, []];
+      const [avanco, desenhos] = alfabeto[c] ?? alfabeto[' '] ?? [300, []];
       for (const d of desenhos) contornos.push(emPares(d).map(([a, b]) => [a + x, b]));
-      x += avanco + 25; // um respiro, para as letras não grudarem no relevo
+      x += avanco + respiro;
     }
-    const limite = (envelope((H * p.nome.altura) / 100, -Math.PI / 2) * arcoMaximo(p)) / x;
+    const limite =
+      (envelope((H * p.nome.altura) / 100, -Math.PI / 2) * Math.min(arcoMaximo(p), ARCO_DO_NOME)) /
+      x;
     const k = Math.min((W * p.nome.tamanho) / 100 / 700, limite);
     if (contornos.length > 0) {
-      const cs = g(g(CrossSection.evenOdd(contornos)).translate([-x / 2, -350]));
+      const cs = g(g(CrossSection.nonZero(contornos)).translate([-x / 2, -300]));
       const salto = relevoDoNome(W);
       guardar(
-        relevo(g(cs.scale(k)), p.nome.angulo + desvioDaMarca(p), (H * p.nome.altura) / 100, salto),
+        relevo(
+          g(g(cs.scale(k)).offset(REFORCO_MM[p.nome.letra], 'Round')),
+          p.nome.angulo + desvioDaMarca(p),
+          (H * p.nome.altura) / 100,
+          salto,
+        ),
       );
     }
   }
@@ -349,7 +395,8 @@ export function alcanceEmbaixo(p: Vaso, ateMm: number) {
   for (const e of p.enfeites) {
     if (PECAS_DA_BORDA.includes(e.peca)) continue;
     const ehFaixa = e.peca === 'faixa' || e.peca === 'faixa_fofa';
-    const salto = Math.max(RELEVO_MINIMO_MM, (W * e.relevo) / 100);
+    const ehCano = e.peca === 'alca' || e.peca === 'bico';
+    const salto = Math.max(RELEVO_MINIMO_MM, (W * (ehCano ? e.tamanho : e.relevo)) / 100);
     const meia = ((W * e.tamanho) / 200) * (ehFaixa ? 1 : Math.max(1, e.proporcao));
     if ((p.alturaMm * e.altura) / 100 - meia - salto * 2 < ateMm) maior = Math.max(maior, salto);
   }

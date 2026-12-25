@@ -57,9 +57,12 @@ export function Vitrine() {
             Escolha um modelo, coloque um nome, um símbolo ou a sua logo e veja o vaso em 3D na
             hora. Nós cuidamos da impressão e do acabamento.
           </p>
-          <BotaoLink para="/criar" tipo="principal">
-            Criar meu vaso
-          </BotaoLink>
+          <div className="flex flex-wrap gap-3">
+            <BotaoLink para="/criar" tipo="principal">
+              Criar meu vaso
+            </BotaoLink>
+            <BotaoLink para="/criar?aba=inventar">Inventar um vaso único</BotaoLink>
+          </div>
         </div>
         <div aria-hidden="true" className="flex items-end justify-center">
           <img src="/modelos/buda-meditando.png" alt="" className="-mr-[8%] w-[34%]" />

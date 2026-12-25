@@ -1,6 +1,7 @@
 import {
   calcularPreco,
   esquemaAjusteIA,
+  esquemaCaixa,
   esquemaMaterial,
   esquemaNovoPedido,
   esquemaPedidoIA,
@@ -17,6 +18,7 @@ import type { Banco } from '../banco/index.ts';
 import { ErroDeUso, naoEncontrado } from '../erros.ts';
 import { ajustar, criarOpcoes } from '../ia/index.ts';
 import type { Modelo } from '../ia/modelo.ts';
+import { moldeEmPdf } from '../pacote/molde.ts';
 import { gerarPix } from '../pix.ts';
 import {
   areaUtil,
@@ -24,7 +26,7 @@ import {
   lerConfiguracoes,
   materiaisDisponiveis,
 } from '../servicos/configuracoes.ts';
-import { imagemMontada, pesoTotal, resumir } from '../servicos/geometria.ts';
+import { imagemMontada, imagemPlantada, pesoTotal, resumir } from '../servicos/geometria.ts';
 import { criarPedido } from '../servicos/pedidos.ts';
 
 const limite = (max: number) => ({ config: { rateLimit: { max, timeWindow: '1 minute' } } });
@@ -87,7 +89,7 @@ export function rotasPublicas(app: FastifyInstance, db: Banco, modelo: Modelo | 
     return reply
       .type('image/png')
       .header('cache-control', 'public, max-age=300')
-      .send(imagemMontada(v.parametros, corDe(v.cor), areaUtil(db)));
+      .send(imagemPlantada(v.parametros, corDe(v.cor), areaUtil(db)));
   });
 
   const esquemaPreco = z.strictObject({ vaso: esquemaVaso, material: esquemaMaterial });
@@ -104,6 +106,13 @@ export function rotasPublicas(app: FastifyInstance, db: Banco, modelo: Modelo | 
     const { texto, vaso } = esquemaAjusteIA.parse(req.body);
     return ajustar(modelo, texto, vaso);
   });
+
+  app.post('/api/caixa/molde.pdf', limite(20), async (req, reply) =>
+    reply
+      .type('application/pdf')
+      .header('content-disposition', 'attachment; filename="molde-da-caixa.pdf"')
+      .send(Buffer.from(await moldeEmPdf(esquemaCaixa.parse(req.body)))),
+  );
 
   app.post('/api/pedidos', limite(6), async (req, reply) => {
     const pedido = criarPedido(db, esquemaNovoPedido.parse(req.body));

@@ -10,6 +10,7 @@ import {
   VERIFICACOES,
   type Verificacao,
 } from '@atelie/contratos';
+import { desvioDoPeso } from './formas.ts';
 import { balancoMaximo, type Caixa, medirCaixa, paredeMinima } from './medir.ts';
 import type { Malha, Motor } from './motor.ts';
 import { criarPecas, type Pecas, type Qualidade } from './pecas.ts';
@@ -106,7 +107,9 @@ export function conferir(
     conferirBalanco(medidas.balancoGraus, p),
     conferirTamanho(medidas, area),
     conferirFuros(pecas, p),
-    conferirEstabilidade(p.corpo === 'nenhum' ? proporcaoDaBase(p) : proporcaoDoApoio(vaso, p)),
+    conferirEstabilidade(
+      p.corpo === 'nenhum' ? proporcaoDaBase(p) - desvioDoPeso(p) : proporcaoDoApoio(vaso, p),
+    ),
   ];
   return { pecas, medidas, conferencia, resultado: resultadoGeral(conferencia) };
 }

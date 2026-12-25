@@ -48,7 +48,7 @@ export async function criarApp({
   const app = Fastify({
     logger: registrar && { level: 'warn' },
     trustProxy: atrasDeProxy && ((_endereco, salto) => salto === 0), // só o proxy da frente diz o endereço
-    bodyLimit: 64 * 1024,
+    bodyLimit: 160 * 1024, // cabe um vaso com três fotos em relevo e uma logo
   });
   if (limitarAcessos) await app.register(rateLimit, { global: false });
 

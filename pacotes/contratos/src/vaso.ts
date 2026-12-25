@@ -3,10 +3,14 @@ import { esquemaArte } from './arte.ts';
 import {
   esquemaCorpo,
   esquemaEnfeite,
+  esquemaForma,
   esquemaFormato,
+  esquemaFoto,
   esquemaLogo,
   esquemaNome,
+  esquemaSilhueta,
   LIMITE_ENFEITES,
+  LIMITE_FOTOS,
 } from './enfeites.ts';
 
 /** Aumente ao mudar o formato e escreva a conversão dos desenhos antigos. */
@@ -23,6 +27,7 @@ export const FAIXAS = {
   alturaMm: { min: 40, max: 240, padrao: 100, inteiro: false, nome: 'Altura' },
   diametroTopoMm: { min: 40, max: 210, padrao: 100, inteiro: false, nome: 'Largura da borda' },
   diametroBaseMm: { min: 35, max: 200, padrao: 70, inteiro: false, nome: 'Largura da base' },
+  'forma.forca': { min: 0.3, max: 1.5, padrao: 1, inteiro: false, nome: 'Quanto muda' },
   barrigaMm: { min: -20, max: 30, padrao: 6, inteiro: false, nome: 'Curva do corpo' },
   torcaoGraus: { min: -180, max: 180, padrao: 60, inteiro: false, nome: 'Torção' },
   'textura.quantidade': { min: 3, max: 60, padrao: 16, inteiro: true, nome: 'Repetições' },
@@ -70,12 +75,15 @@ export const esquemaVaso = z.strictObject({
   pratinho: z.boolean().default(true),
   ambiente: z.enum(AMBIENTES).default('interno'),
   formato: esquemaFormato,
+  silhueta: esquemaSilhueta,
+  forma: esquemaForma,
   corpo: esquemaCorpo,
   /** Desenho em relevo que cobre a volta toda. */
   arte: esquemaArte.nullable().default(null),
   enfeites: z.array(esquemaEnfeite).max(LIMITE_ENFEITES).default([]),
   nome: esquemaNome.prefault({}),
   logo: esquemaLogo.nullable().default(null),
+  fotos: z.array(esquemaFoto).max(LIMITE_FOTOS).default([]),
 });
 
 export type Vaso = z.infer<typeof esquemaVaso>;

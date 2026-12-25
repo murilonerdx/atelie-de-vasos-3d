@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "atelie": {
+      "command": "node",
+      "args": ["aplicativos/servidor/src/mcp.ts"]
+    }
+  }
+}

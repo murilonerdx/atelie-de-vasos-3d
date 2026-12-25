@@ -8,7 +8,19 @@ export class MedidaImpossivel extends Error {}
 export function raioNominal(p: Vaso, t: number) {
   const rb = p.diametroBaseMm / 2;
   const rt = p.diametroTopoMm / 2;
-  return rb + (rt - rb) * t + p.barrigaMm * Math.sin(Math.PI * t);
+  return rb + (rt - rb) * t + p.barrigaMm * Math.sin(Math.PI * t) + relevoDeLado(p, t);
+}
+
+/** Gomos, ondas e degraus. Zero na base e na borda, para as medidas pedidas continuarem valendo. */
+function relevoDeLado({ silhueta, alturaMm }: Vaso, t: number) {
+  if (silhueta === 'simples') return 0;
+  const n = Math.max(2, Math.round(alturaMm / 38));
+  const passo = alturaMm / n;
+  const u = Math.min(1, Math.max(0, t)) * n;
+  if (silhueta === 'gomos') return passo * 0.17 * Math.abs(Math.sin(Math.PI * u));
+  if (silhueta === 'ondulada') return passo * 0.075 * Math.sin(TAU * u);
+  const f = u % 1;
+  return passo * 0.16 * (f < 0.4 ? f / 0.4 : (1 - f) / 0.6);
 }
 
 /** Quanto a textura entra na parede. Nunca negativo: a textura não aumenta o diâmetro pedido. */
@@ -24,8 +36,12 @@ export function recuo(p: Vaso, r: number, ang: number) {
   return 0;
 }
 
+/** Foto sem outro desenho em volta usa a profundidade padrão. */
+export const profundidadeDaArte = (p: Vaso) =>
+  p.arte?.profundidadeMm ?? (p.fotos.length > 0 ? 2 : 0);
+
 export function recuoMaximo(p: Vaso, r: number) {
-  const arte = p.arte?.profundidadeMm ?? 0;
+  const arte = profundidadeDaArte(p);
   if (p.textura.tipo === 'lisa') return arte;
   if (p.textura.tipo === 'facetas')
     return arte + r * (1 - Math.cos(Math.PI / p.textura.quantidade));
@@ -71,6 +87,11 @@ const CONTORNO: Record<Vaso['formato'], (a: number) => number> = {
   hexagonal: lados(6, 26),
   flor: (a) => 0.8 + 0.2 * Math.sqrt(Math.cos(3 * (a + Math.PI / 2)) ** 2 + 0.02),
   estrela: (a) => 0.72 + 0.28 * ((1 + Math.cos(5 * (a - Math.PI / 2))) / 2) ** 1.4,
+  triangular: (a) => 0.84 + 0.16 * Math.cos(3 * (a - Math.PI / 2)),
+  trevo: (a) => 0.78 + 0.22 * Math.sqrt(Math.cos(2 * a) ** 2 + 0.03),
+  nuvem: (a) => 0.87 + 0.13 * Math.sqrt(Math.cos(4 * a) ** 2 + 0.02),
+  gota: (a) => 0.76 + 0.24 * ((1 - Math.sin(a)) / 2) ** 3,
+  sol: (a) => 0.88 + 0.12 * ((1 + Math.cos(12 * (a + Math.PI / 2))) / 2) ** 1.5,
   coracao: (a) => {
     const n = CORACAO.length;
     const x = ((((a % TAU) + TAU) % TAU) / TAU) * n;
@@ -79,6 +100,12 @@ const CONTORNO: Record<Vaso['formato'], (a: number) => number> = {
   },
 };
 export const contorno = (p: Vaso, ang: number) => CONTORNO[p.formato](ang);
+
+/** Superfície de fora sem os relevos, já torcida. `z` em mm, a partir da base do vaso. */
+export function raioEnvelope(p: Vaso, z: number, ang: number) {
+  const t = Math.min(1, Math.max(0, z / p.alturaMm));
+  return raioNominal(p, t) * contorno(p, ang - (p.torcaoGraus * Math.PI * t) / 180);
+}
 
 const ANGULOS = Array.from({ length: 120 }, (_, i) => (i / 120) * TAU);
 export const maiorContorno = (p: Vaso) =>

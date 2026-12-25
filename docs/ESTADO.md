@@ -1,33 +1,34 @@
 # Estado do projeto
 
-**Fase atual:** 0 (Base) concluída em 24/12/2026. Aguardando aprovação do dono para a Fase 1.
+**Em 24/12/2026:** o dono pediu tudo de uma vez, sem parar entre fases. Editor, loja, pedidos, Pix,
+pacote do fornecedor, inventor, estúdio, conexão com o Claude Code e caixas estão escritos.
 
-## O que existe
-- `CLAUDE.md`, 4 hooks, 7 agentes e 4 skills, copiados sem alteração do `PROMPT.md`.
-- `pacotes/contratos`: vaso (seção 6), conferência, fornecedor e situações do pedido.
-- `pacotes/nucleo`: só carrega o `manifold-3d`. A geometria entra na Fase 1.
-- `aplicativos/web`: página provisória. `aplicativos/servidor`: vazio até a Fase 3.
-- Comandos: `dev`, `test:geometria`, `verificar`, `test:telas`.
+## Direção escolhida pelo dono
+- Sem letras nem textos nos modelos. Sem desenho carimbado na frente: a galeria esconde esses modelos
+  (`MODELOS_DA_GALERIA`), mas eles ainda saem pelo nome, e os símbolos seguem no Estúdio.
+- Gosta de camadas, cortadinhos, formas fora do padrão e da linha "Casa de vó".
+- Sem chaves de API, Ollama ou Docker. Nada que pese no computador.
+- Tudo precisa poder ser impresso: só `aprovado` aparece nas imagens de divulgação.
 
-## Decisões que esperam o dono
-1. **Licença:** o Vite instala `lightningcss` (MPL-2.0), fora da lista aceita. Só roda na construção do site.
-2. **Hook no Windows:** `proteger.mjs` não vigia a ferramenta PowerShell. Sugestão: incluí-la.
-3. **Referências:** o hook bloqueia gravar em `testes/referencia`, e a Fase 1 precisa criar as seis.
+## Falta conferir
+- Testes de código: contratos, servidor e hooks passam. A geometria estava rodando ao salvar.
+- Testes de tela: não rodaram até o fim depois das últimas mudanças (`npm run test:telas`).
+- Tela da caixa: calculada e testada por conta, mas ainda não vista no navegador.
+- Tela **Forma** com *Jeito do vaso* e o link **Fazer caixa**: recém-ligados, não vistos.
+- `docs/imagens/todos-os-modelos.jpg` é anterior às linhas novas
+  (`node roteiros/apresentacao.ts <saida.png> <pasta de invenções>`).
+- Planta de exemplo com folhas pode furar a parede em vaso torto. Só aparece na imagem.
 
-## Para a Fase 1
-- O código da seção 7.1 já foi rodado com `manifold-3d` 4.0.0: os seis casos bateram com a 7.2.
-- **Furos que se encostam:** 7 furos de 15 mm em base de 70 mm soltam um pedaço do fundo (dois corpos).
-  Validar a distância entre furos e até a parede no núcleo.
-- **Muitas repetições:** 60 ondas com 180 divisões dão 3 pontos por onda, e o relevo não chega ao valor
-  pedido. Calcular as divisões pela quantidade, sem mudar os seis casos de referência.
-- **Tamanho externo:** calcular pela peça pronta, incluindo o pratinho. Com base de 200 mm e parede de
-  5 mm, ele mede 222 mm e não cabe na área padrão de 220 mm.
+## Não verificado no mundo real
+- Nenhuma peça foi impressa e nenhuma caixa foi cortada ou dobrada.
+- Quem imprime não confirmou o pacote nem as cores.
+- Nenhum Pix real, nenhum domínio com HTTPS. Os arquivos do Docker nunca foram testados.
+- Cores dos orixás variam conforme a casa. Não prometer cura nem proteção.
 
-## Falta do dono (não bloqueia a Fase 1)
-- Antes da Fase 3: nome e contato de quem imprime; impressora, área útil, bico e materiais.
-- Antes da Fase 4: WhatsApp; chave Pix, nome e cidade do recebedor; valor da hora e margem.
-
-## Não verificado
-- Nenhuma peça foi impressa.
-- Os agentes e as skills foram criados, mas ainda não foram usados.
-- `interface` e `qualidade` dependem do Playwright MCP, que ainda não foi instalado.
+## Falta do dono
+- Nome, contato, impressora, área útil, bico e materiais de quem imprime.
+- WhatsApp, chave Pix, nome e cidade do recebedor, custos, valor da hora e margem.
+- Decidir a licença do repositório.
+- Aceitar ou trocar bibliotecas fora da lista: BlueOak-1.0.0 (`glob`, `minimatch`, `lru-cache`,
+  `minipass`, `path-scurry`, `graceful-fs`), MPL-2.0 (`lightningcss`, só na construção),
+  MIT e Zlib (`pako`) e `webgl-constants` (sem licença informada).

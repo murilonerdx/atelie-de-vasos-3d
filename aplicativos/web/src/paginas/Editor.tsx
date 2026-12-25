@@ -1,7 +1,14 @@
-import { AREA_UTIL_PADRAO, emReais, type ItemConferencia, pesoGramas } from '@atelie/contratos';
-import { ehCorrecao } from '@atelie/nucleo';
+import {
+  AREA_UTIL_PADRAO,
+  type CorDisponivel,
+  emReais,
+  type ItemConferencia,
+  PLANTAS,
+  pesoGramas,
+} from '@atelie/contratos';
+import { ehCorrecao, type Medidas, tamanhoParaCaixa } from '@atelie/nucleo';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { api, mensagemDe, type VasoSalvo } from '../api.ts';
 import {
   Aviso,
@@ -17,7 +24,9 @@ import { Cabecalho, useSessao } from '../componentes/moldura.tsx';
 import type { Visao } from '../editor/CenaVaso.tsx';
 import { useSecoes } from '../editor/Controles.tsx';
 import { Descrever } from '../editor/Descrever.tsx';
+import { BarraItem, Estudio, type Palco, useFotos } from '../editor/Estudio.tsx';
 import { useEditor } from '../editor/estado.ts';
+import { Inventar } from '../editor/Inventar.tsx';
 import { corrigirVaso, criarFila, imagemDoVaso } from '../geometria/cliente.ts';
 import type { Montagem } from '../geometria/trabalhador.ts';
 
@@ -99,6 +108,18 @@ function Problemas({
   );
 }
 
+const COR_RESERVA: CorDisponivel = { nome: '', hex: '#b9623f' };
+
+/** Leva o tamanho do vaso pronto para a página de caixas. */
+const enderecoDaCaixa = (medidas: Medidas) => {
+  const { larguraMm, profundidadeMm, alturaMm } = tamanhoParaCaixa(medidas);
+  return new URLSearchParams({
+    l: String(larguraMm),
+    p: String(profundidadeMm),
+    a: String(alturaMm),
+  });
+};
+
 export function Editor() {
   const { loja, dono } = useSessao();
   const e = useEditor();
@@ -111,7 +132,11 @@ export function Editor() {
   const [visao, setVisao] = useState<{ nome: Visao; vez: number }>({ nome: 'livre', vez: 0 });
   const [cortado, setCortado] = useState(false);
   const [companhia, setCompanhia] = useState(true);
-  const [aba, setAba] = useState('modelo');
+  const [planta, setPlanta] = useState<keyof typeof PLANTAS>('margaridas');
+  const [busca] = useSearchParams();
+  const [aba, setAba] = useState(busca.get('aba') ?? 'modelo');
+  const palco = useRef<Palco>(null);
+  const fotos = useFotos(palco);
   const [verProblemas, setVerProblemas] = useState(false);
   const [corrigindo, setCorrigindo] = useState(false);
   const [recado, setRecado] = useState('');
@@ -123,7 +148,8 @@ export function Editor() {
   const area = loja?.areaUtil ?? AREA_UTIL_PADRAO;
   const cores = loja?.cores ?? [];
   const materiais = loja?.materiais ?? [];
-  const hex = (cores.find((c) => c.nome === e.cor) ?? cores[0])?.hex ?? '#b9623f';
+  const cor: CorDisponivel = cores.find((c) => c.nome === e.cor) ?? cores[0] ?? COR_RESERVA;
+  const hex = cor.hex;
   const material =
     e.material && materiais.includes(e.material)
       ? e.material
@@ -134,7 +160,10 @@ export function Editor() {
   const secoes = useSecoes(cores, materiais, olhar);
   const detalhes = secoes.filter((s) => s.detalhe);
   const abas = [
-    ...secoes.filter((s) => !s.detalhe),
+    ...secoes.slice(0, 1),
+    { id: 'inventar', nome: 'Inventar', conteudo: <Inventar cores={cores} area={area} /> },
+    { id: 'estudio', nome: 'Estúdio', conteudo: <Estudio palco={palco} /> },
+    ...secoes.slice(1).filter((s) => !s.detalhe),
     {
       id: 'detalhes',
       nome: 'Detalhes',
@@ -286,6 +315,20 @@ export function Editor() {
           Planta e régua
         </Botao>
       )}
+      {webgl && companhia && aba !== 'estudio' && (
+        <select
+          aria-label="Planta de exemplo"
+          value={planta}
+          onChange={(ev) => setPlanta(ev.target.value as keyof typeof PLANTAS)}
+          className="min-h-11 rounded-campo border border-campo bg-superficie px-3"
+        >
+          {Object.entries(PLANTAS).map(([id, nome]) => (
+            <option key={id} value={id}>
+              {nome}
+            </option>
+          ))}
+        </select>
+      )}
     </>
   );
   const historico = (
@@ -316,9 +359,17 @@ export function Editor() {
         }
       />
       <h1 className="sr-only">Criar vaso</h1>
-      <div className="flex min-h-0 flex-1 flex-col min-[900px]:grid min-[900px]:grid-cols-[1fr_23rem]">
+      <div className="flex min-h-0 flex-1 flex-col min-[900px]:grid min-[900px]:grid-cols-[1fr_27rem]">
         <section
           aria-label="Seu vaso"
+          onDragOver={(ev) => ev.preventDefault()}
+          onDrop={(ev) => {
+            ev.preventDefault();
+            const arquivo = [...ev.dataTransfer.files].find((f) => f.type.startsWith('image/'));
+            if (!arquivo) return;
+            setAba('estudio');
+            fotos.colocar(arquivo, palco.current?.tocar(ev.clientX, ev.clientY));
+          }}
           className="relative h-[46dvh] min-h-64 shrink-0 bg-fundo max-[899px]:sticky max-[899px]:top-0 max-[899px]:z-10 min-[900px]:h-auto"
         >
           <p className="sr-only" aria-live="polite">
@@ -339,10 +390,14 @@ export function Editor() {
                     key={visao.vez}
                     montagem={montagem}
                     vaso={montado}
-                    cor={hex}
+                    cor={cor}
                     visao={visao.nome}
                     cortado={cortado}
-                    companhia={companhia}
+                    companhia={companhia && aba !== 'estudio'}
+                    planta={planta}
+                    editado={e.vaso}
+                    estudio={aba === 'estudio'}
+                    palco={palco}
                   />
                 ) : (
                   <p role="status" className="grid h-full place-items-center text-18 text-suave">
@@ -359,8 +414,16 @@ export function Editor() {
               {Math.round(medidas.vaso.larguraMm)} mm de largura
               <br />
               {Math.round(medidas.vaso.alturaMm)} mm de altura
+              <br />
+              <Link
+                className="pointer-events-auto inline-flex min-h-11 items-center underline"
+                to={`/caixa?${enderecoDaCaixa(medidas)}`}
+              >
+                Fazer caixa
+              </Link>
             </p>
           )}
+          {aba === 'estudio' && webgl && <BarraItem />}
           <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-2 p-2 sm:px-6 sm:py-4">
             {largo || !webgl ? (
               <div className="flex flex-wrap gap-2">{controlesVista}</div>
@@ -382,53 +445,34 @@ export function Editor() {
           aria-label="Ajustes"
           className="flex flex-col gap-4 bg-superficie p-4 max-[899px]:flex-1 min-[900px]:overflow-y-auto min-[900px]:p-6"
         >
-          {largo ? (
-            <>
-              <Descrever hex={hex} />
-              {secoes.map((s, n) => (
-                <details key={s.id} open={n === 0} className="group border-t border-linha pt-2">
-                  <summary className="flex min-h-11 list-none items-center justify-between font-titulo text-18 font-semibold">
-                    {s.nome}
-                    <span className="transition-transform group-open:rotate-90">
-                      <Icone nome="seta" />
-                    </span>
-                  </summary>
-                  <div className="flex flex-col gap-3 pb-2">{s.conteudo}</div>
-                </details>
-              ))}
-            </>
-          ) : (
-            <>
-              <div
-                role="tablist"
-                aria-label="Ajustes do vaso"
-                className="-mx-4 flex flex-wrap border-b border-linha px-2"
+          <div
+            role="tablist"
+            aria-label="Ajustes do vaso"
+            className="-mx-4 flex flex-wrap border-b border-linha px-2"
+          >
+            {abas.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                role="tab"
+                id={`aba-${s.id}`}
+                aria-selected={aba === s.id}
+                aria-controls="conteudo-aba"
+                onClick={() => setAba(s.id)}
+                className="min-h-11 border-b-3 border-transparent px-2.5 aria-selected:border-texto aria-selected:font-semibold"
               >
-                {abas.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    role="tab"
-                    id={`aba-${s.id}`}
-                    aria-selected={aba === s.id}
-                    aria-controls="conteudo-aba"
-                    onClick={() => setAba(s.id)}
-                    className="min-h-11 border-b-3 border-transparent px-2.5 aria-selected:border-texto aria-selected:font-semibold"
-                  >
-                    {s.nome}
-                  </button>
-                ))}
-              </div>
-              <div
-                role="tabpanel"
-                id="conteudo-aba"
-                aria-labelledby={`aba-${aba}`}
-                className="flex flex-col gap-3"
-              >
-                {abas.find((s) => s.id === aba)?.conteudo}
-              </div>
-            </>
-          )}
+                {s.nome}
+              </button>
+            ))}
+          </div>
+          <div
+            role="tabpanel"
+            id="conteudo-aba"
+            aria-labelledby={`aba-${aba}`}
+            className="flex flex-col gap-3"
+          >
+            {abas.find((s) => s.id === aba)?.conteudo}
+          </div>
         </section>
       </div>
 
@@ -436,6 +480,11 @@ export function Editor() {
         {(verProblemas || resultado === 'reprovado') && lista.length > 0 && (
           <div className="max-h-[38dvh] overflow-y-auto border-b border-linha p-4 sm:px-6">
             <Problemas itens={lista} corrigindo={corrigindo} corrigir={corrigir} />
+          </div>
+        )}
+        {fotos.erro && (
+          <div className="px-4 pt-3 sm:px-6">
+            <Aviso tipo="reprovado">{fotos.erro}</Aviso>
           </div>
         )}
         {recado && (

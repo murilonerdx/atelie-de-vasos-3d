@@ -210,6 +210,11 @@ const CONTORNOS: { re: RegExp; formato: Vaso['formato']; nome: string }[] = [
   { re: /\b((formato|forma) de flor|petalas?|margarida)\b/, formato: 'flor', nome: 'em flor' },
   { re: /\bestrelas?\b/, formato: 'estrela', nome: 'em estrela' },
   { re: /\bcorac(ao|oes)\b/, formato: 'coracao', nome: 'em coração' },
+  { re: /\btriangul\w+\b/, formato: 'triangular', nome: 'triangular' },
+  { re: /\btrevos?\b/, formato: 'trevo', nome: 'em trevo' },
+  { re: /\bnuve(m|ns)\b/, formato: 'nuvem', nome: 'em nuvem' },
+  { re: /\b(formato|forma) de gota\b/, formato: 'gota', nome: 'em gota' },
+  { re: /\b(formato|forma) de sol\b/, formato: 'sol', nome: 'em sol' },
 ];
 const figuraDe = (t: string) => figurasPara(t)[0];
 

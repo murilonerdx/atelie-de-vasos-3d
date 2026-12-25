@@ -1,20 +1,35 @@
-import type { Vaso } from '@atelie/contratos';
-import { alturaDoCorpo, raioInterno, raioNominal } from '@atelie/nucleo';
-import { OrbitControls } from '@react-three/drei';
-import { Canvas, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type CorDisponivel, FAIXAS, type Vaso } from '@atelie/contratos';
+import {
+  alturaDoCorpo,
+  montarPlanta,
+  type Planta,
+  raioEnvelope,
+  raioInterno,
+  raioNominal,
+  superficie,
+  TAU,
+} from '@atelie/nucleo';
+import { Line, OrbitControls } from '@react-three/drei';
+import { Canvas, type ThreeEvent, useFrame, useThree } from '@react-three/fiber';
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BufferAttribute,
   BufferGeometry,
   CanvasTexture,
   Color,
-  type InstancedMesh,
-  Object3D,
+  type Group,
+  type Mesh,
+  Plane,
+  Raycaster,
   SRGBColorSpace,
+  Vector2,
   Vector3,
 } from 'three';
 import type { OrbitControls as Controles } from 'three-stdlib';
 import type { Montagem, Superficie } from '../geometria/trabalhador.ts';
+import { type RefPalco, useEstudio } from './Estudio.tsx';
+import { useEditor } from './estado.ts';
+import { type Item, listarItens, mudarItem } from './itens.ts';
 
 export type Visao = 'livre' | 'frente' | 'atras' | 'cima' | 'fundo';
 
@@ -27,62 +42,81 @@ const DIRECOES: Record<Visao, [number, number, number]> = {
 };
 const semMovimento = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function Peca({ superficie, cor, z = 0 }: { superficie: Superficie; cor: string; z?: number }) {
+const BRILHO = {
+  fosco: { roughness: 0.72, metalness: 0 },
+  marmore: { roughness: 0.5, metalness: 0 },
+  brilhante: { roughness: 0.3, metalness: 0.05 },
+  metalico: { roughness: 0.34, metalness: 0.35 },
+};
+
+/** Tom de cada ponto: fio de duas cores muda com a altura; mármore tem veios. */
+function pintar(posicoes: Float32Array, cor: CorDisponivel) {
+  if (!cor.hex2 && cor.acabamento !== 'marmore') return null;
+  const [a, b] = [new Color(cor.hex), new Color(cor.hex2 ?? '#77797d')];
+  let topo = 1;
+  for (let i = 2; i < posicoes.length; i += 3) topo = Math.max(topo, posicoes[i] as number);
+  const tons = new Float32Array(posicoes.length);
+  const mistura = new Color();
+  for (let i = 0; i < posicoes.length; i += 3) {
+    const [x, y, z] = posicoes.subarray(i, i + 3) as unknown as [number, number, number];
+    const veio = Math.sin(
+      x * 0.09 + z * 0.13 + 3 * Math.sin(y * 0.07 + z * 0.05) + 2 * Math.sin(x * 0.05),
+    );
+    const parte = cor.hex2 ? z / topo : 0.75 * Math.max(0, 1 - Math.abs(veio) * 5);
+    mistura.lerpColors(a, b, Math.min(1, Math.max(0, parte))).toArray(tons, i);
+  }
+  return tons;
+}
+
+function Peca({
+  superficie,
+  cor,
+  z = 0,
+}: {
+  superficie: Superficie;
+  cor: CorDisponivel;
+  z?: number;
+}) {
   const geometria = useMemo(() => {
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(superficie.posicoes, 3));
     g.setAttribute('normal', new BufferAttribute(superficie.normais, 3));
+    const tons = pintar(superficie.posicoes, cor);
+    if (tons) g.setAttribute('color', new BufferAttribute(tons, 3));
     return g;
-  }, [superficie]);
+  }, [superficie, cor]);
+  const pintada = geometria.hasAttribute('color');
   useEffect(() => () => geometria.dispose(), [geometria]);
   return (
     <mesh geometry={geometria} position={[0, 0, z]} castShadow receiveShadow>
-      <meshStandardMaterial color={cor} roughness={0.72} />
+      <meshStandardMaterial
+        key={String(pintada)}
+        color={pintada ? '#ffffff' : cor.hex}
+        vertexColors={pintada}
+        {...BRILHO[cor.acabamento ?? 'fosco']}
+      />
     </mesh>
   );
 }
 
-/** Suculenta simples: rosetas de folhas gordinhas, só para dar noção de tamanho. */
-function Suculenta({ raio, z }: { raio: number; z: number }) {
-  const ref = useRef<InstancedMesh>(null);
-  const folhas = 46;
-  const invalidate = useThree((s) => s.invalidate);
-  useEffect(() => {
-    const m = ref.current;
-    if (!m) return;
-    const o = new Object3D();
-    const R = Math.min(raio * 0.86, 46);
-    for (let i = 0; i < folhas; i++) {
-      const f = i / (folhas - 1); // 0 = folha de fora, 1 = miolo
-      const a = i * 2.39996;
-      const d = R * (0.62 - 0.56 * f);
-      const abre = 0.2 + 1.15 * f;
-      const tam = R * (0.42 - 0.24 * f);
-      o.position.set(Math.cos(a) * d, Math.sin(a) * d, R * (0.1 + 0.34 * f));
-      o.rotation.set(0, 0, 0);
-      o.rotateZ(a);
-      o.rotateY(-abre);
-      o.scale.set(tam, tam * 0.46, tam * 0.2);
-      o.updateMatrix();
-      m.setMatrixAt(i, o.matrix);
-      m.setColorAt(i, new Color('#5f8f6b').lerp(new Color('#b9d3a4'), f));
-    }
-    m.instanceMatrix.needsUpdate = true;
-    if (m.instanceColor) m.instanceColor.needsUpdate = true;
-    invalidate();
-  }, [raio, invalidate]);
-  return (
-    <group position={[0, 0, z]}>
-      <mesh rotation={[Math.PI / 2, 0, 0]} receiveShadow>
-        <cylinderGeometry args={[raio, raio, 1.5, 48]} />
-        <meshStandardMaterial color="#5b4636" roughness={1} />
-      </mesh>
-      <instancedMesh ref={ref} args={[undefined, undefined, folhas]} castShadow>
-        <sphereGeometry args={[1, 14, 10]} />
-        <meshStandardMaterial roughness={0.55} />
-      </instancedMesh>
-    </group>
+const COR_FIXA = new Map<string, CorDisponivel>();
+const corFixa = (hex: string) => {
+  const c = COR_FIXA.get(hex) ?? { nome: '', hex };
+  COR_FIXA.set(hex, c);
+  return c;
+};
+
+/** Planta de exemplo, só para mostrar o vaso em uso. */
+function PlantaNoVaso({ planta, raio, z }: { planta: Planta; raio: number; z: number }) {
+  const boca = Math.round(raio);
+  const partes = useMemo(
+    () =>
+      montarPlanta(planta, boca).map(({ cor, malha }) => ({ cor, superficie: superficie(malha) })),
+    [planta, boca],
   );
+  return partes.map((p) => (
+    <Peca key={p.cor} superficie={p.superficie} cor={corFixa(p.cor)} z={z} />
+  ));
 }
 
 /** Régua em centímetros, de pé ao lado do vaso. */
@@ -119,12 +153,254 @@ function Regua({ alturaMm, x }: { alturaMm: number; x: number }) {
   );
 }
 
+const ROSA = '#c2255c';
+const GRAUS = 180 / Math.PI;
+/** Ângulo 0 é a frente, que olha para o lado negativo do eixo y. */
+const anguloDe = (x: number, y: number) => {
+  const a = Math.atan2(y, x) * GRAUS + 90;
+  return a > 180 ? a - 360 : a;
+};
+
+/** Parede simplificada: é nela que o cursor encosta, porque a peça pronta é pesada demais. */
+function parede(vaso: Vaso) {
+  const [voltas, niveis] = [72, 24];
+  const pos: number[] = [];
+  const indices: number[] = [];
+  for (let j = 0; j <= niveis; j++)
+    for (let i = 0; i <= voltas; i++) {
+      const [a, z] = [(i / voltas) * TAU, (j / niveis) * vaso.alturaMm];
+      const r = raioEnvelope(vaso, z, a) + 1.5;
+      pos.push(r * Math.cos(a), r * Math.sin(a), z);
+      if (i === voltas || j === niveis) continue;
+      const k = j * (voltas + 1) + i;
+      indices.push(k, k + 1, k + voltas + 2, k, k + voltas + 2, k + voltas + 1);
+    }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+  g.setIndex(indices);
+  g.computeVertexNormals();
+  return g;
+}
+
+function Contorno({ item, vaso }: { item: Item; vaso: Vaso }) {
+  const pontos = useMemo(() => {
+    const z0 = (vaso.alturaMm * item.altura) / 100;
+    const centro = (item.angulo - 90) / GRAUS;
+    const R = raioEnvelope(vaso, z0, centro);
+    const giro = (item.girar ?? 0) / GRAUS;
+    return Array.from({ length: 65 }, (_, i) => {
+      const t = (i / 64) * TAU;
+      const [u, w] = [(item.largura / 2 + 3) * Math.cos(t), (item.alto / 2 + 3) * Math.sin(t)];
+      const s = Math.min(3, Math.max(-3, (u * Math.cos(giro) - w * Math.sin(giro)) / R));
+      const z = z0 + u * Math.sin(giro) + w * Math.cos(giro);
+      const r = raioEnvelope(vaso, z, centro + s) + 5;
+      return [r * Math.cos(centro + s), r * Math.sin(centro + s), z] as [number, number, number];
+    });
+  }, [item, vaso]);
+  return <Line points={pontos} color={ROSA} lineWidth={3} depthTest={false} renderOrder={9} />;
+}
+
+type Alca = 'topo' | 'meio' | 'base' | 'altura';
+const NOVA_MEDIDA: Record<Alca, (v: Vaso, lado: number, z: number) => Partial<Vaso>> = {
+  topo: (_, lado) => ({ diametroTopoMm: naFaixa('diametroTopoMm', lado * 2) }),
+  base: (_, lado) => ({ diametroBaseMm: naFaixa('diametroBaseMm', lado * 2) }),
+  meio: (v, lado) => ({
+    barrigaMm: naFaixa('barrigaMm', lado - (v.diametroTopoMm + v.diametroBaseMm) / 4),
+  }),
+  altura: (_, _lado, z) => ({ alturaMm: naFaixa('alturaMm', z) }),
+};
+const naFaixa = (
+  campo: 'diametroTopoMm' | 'diametroBaseMm' | 'barrigaMm' | 'alturaMm',
+  x: number,
+) => Math.round(Math.min(FAIXAS[campo].max, Math.max(FAIXAS[campo].min, x)));
+
+/** Tudo que se pega com o cursor em cima do vaso: figuras, nome, logo, fotos e medidas. */
+function Mexer({
+  vaso,
+  base,
+  ativo,
+  palco,
+  controles,
+}: {
+  vaso: Vaso;
+  /** Altura em que o vaso começa, contando pratinho e corpo. */
+  base: number;
+  ativo: boolean;
+  palco: RefPalco;
+  controles: RefObject<Controles | null>;
+}) {
+  const { camera, gl, invalidate } = useThree();
+  const alvo = useRef<Mesh>(null);
+  const alcas = useRef<Group>(null);
+  const { escolhido } = useEstudio();
+  const geometria = useMemo(() => parede(vaso), [vaso]);
+  useEffect(() => () => geometria.dispose(), [geometria]);
+  const itens = listarItens(vaso);
+  const item = itens.find((i) => i.id === escolhido);
+
+  const raioDe = (x: number, y: number) => {
+    const q = gl.domElement.getBoundingClientRect();
+    const raio = new Raycaster();
+    raio.setFromCamera(
+      new Vector2(((x - q.left) / q.width) * 2 - 1, 1 - ((y - q.top) / q.height) * 2),
+      camera,
+    );
+    const dentro = x >= q.left && x <= q.right && y >= q.top && y <= q.bottom;
+    return { raio, dentro };
+  };
+  const tocar = (x: number, y: number) => {
+    const { raio, dentro } = raioDe(x, y);
+    const p = dentro && alvo.current && raio.intersectObject(alvo.current)[0]?.point;
+    if (!p) return null;
+    const altura = ((p.z - base) / useEditor.getState().vaso.alturaMm) * 100;
+    return { angulo: anguloDe(p.x, p.y), altura: Math.min(100, Math.max(0, altura)) };
+  };
+  useEffect(() => {
+    palco.current = {
+      tocar,
+      frente: () => Math.round(anguloDe(camera.position.x, camera.position.y)),
+    };
+    return () => {
+      palco.current = null;
+    };
+  });
+
+  /** Segue o cursor até soltar. A câmera fica parada enquanto isso. */
+  const seguir = (mover: (e: PointerEvent) => void) => {
+    if (controles.current) controles.current.enabled = false;
+    const soltar = () => {
+      removeEventListener('pointermove', mover);
+      removeEventListener('pointerup', soltar);
+      removeEventListener('pointercancel', soltar);
+      if (controles.current) controles.current.enabled = true;
+    };
+    addEventListener('pointermove', mover);
+    addEventListener('pointerup', soltar);
+    addEventListener('pointercancel', soltar);
+  };
+  /** Item debaixo do cursor. Quando há vários, o menor, que costuma estar por cima. */
+  const achar = (x: number, y: number) => {
+    const onde = tocar(x, y);
+    if (!onde) return null;
+    const W = (vaso.diametroTopoMm + vaso.diametroBaseMm) / 2;
+    const perto = itens.filter((i) => {
+      const da = ((onde.angulo - i.angulo + 540) % 360) - 180;
+      const dx = (Math.abs(da) / 360) * Math.PI * W;
+      const dz = (Math.abs(onde.altura - i.altura) / 100) * vaso.alturaMm;
+      return dx < i.largura / 2 + 2 && dz < i.alto / 2 + 2;
+    });
+    const menor = perto.sort((a, b) => a.largura * a.alto - b.largura * b.alto)[0];
+    return menor ? { item: menor, onde } : null;
+  };
+  const pegarItem = (e: ThreeEvent<PointerEvent>) => {
+    if (!ativo || e.nativeEvent.button !== 0) return;
+    const achado = achar(e.nativeEvent.clientX, e.nativeEvent.clientY);
+    useEstudio.setState({ escolhido: achado?.item.id ?? null });
+    if (!achado) return;
+    e.stopPropagation();
+    const { item: pego, onde } = achado;
+    const [da, dz] = [pego.angulo - onde.angulo, pego.altura - onde.altura];
+    seguir((m) => {
+      const novo = tocar(m.clientX, m.clientY);
+      if (!novo) return;
+      const [min, max] = pego.faixas.altura ?? [pego.altura, pego.altura];
+      const s = useEditor.getState();
+      const angulo = Math.round(((novo.angulo + da + 540) % 360) - 180);
+      const altura = Math.round(Math.min(max, Math.max(min, novo.altura + dz)));
+      const muda = { ...(pego.faixas.angulo && { angulo }), ...(pego.faixas.altura && { altura }) };
+      s.mudar(mudarItem(s.vaso, pego.id, muda), `mover ${pego.id}`);
+    });
+  };
+  const pegarAlca = (qual: Alca) => (e: ThreeEvent<PointerEvent>) => {
+    e.stopPropagation();
+    const normal = new Vector3(camera.position.x, camera.position.y, 0).normalize();
+    const plano = new Plane(normal, 0);
+    const lado = new Vector3(-normal.y, normal.x, 0);
+    const em = (x: number, y: number) => {
+      const p = raioDe(x, y).raio.ray.intersectPlane(plano, new Vector3());
+      return p && { lado: p.dot(lado), z: p.z - base };
+    };
+    const inicio = em(e.nativeEvent.clientX, e.nativeEvent.clientY);
+    if (!inicio) return;
+    const v0 = useEditor.getState().vaso;
+    const lado0 = { topo: v0.diametroTopoMm / 2, base: v0.diametroBaseMm / 2, altura: 0 };
+    const r0 = qual === 'meio' ? raioNominal({ ...v0, silhueta: 'simples' }, 0.5) : lado0[qual];
+    seguir((m) => {
+      const p = em(m.clientX, m.clientY);
+      if (!p) return;
+      const novo = NOVA_MEDIDA[qual](v0, r0 + p.lado - inicio.lado, v0.alturaMm + p.z - inicio.z);
+      useEditor.getState().mudar(novo, `alca ${qual}`);
+    });
+  };
+  // As bolinhas ficam sempre do lado direito de quem olha.
+  useFrame(() => {
+    if (alcas.current)
+      alcas.current.rotation.z = Math.atan2(camera.position.y, camera.position.x) + Math.PI / 2;
+  });
+  useEffect(() => invalidate());
+
+  const H = vaso.alturaMm;
+  const folga = 9;
+  const lugares: Record<Alca, [number, number]> = {
+    topo: [vaso.diametroTopoMm / 2 + folga, H],
+    meio: [raioNominal(vaso, 0.5) + folga, H / 2],
+    base: [vaso.diametroBaseMm / 2 + folga, 4],
+    altura: [0, H + 14],
+  };
+  return (
+    <group position={[0, 0, base]}>
+      <mesh
+        ref={alvo}
+        geometry={geometria}
+        onPointerDown={pegarItem}
+        onPointerMove={(e) => {
+          if (e.nativeEvent.buttons || !ativo) return;
+          const em = achar(e.nativeEvent.clientX, e.nativeEvent.clientY);
+          gl.domElement.style.cursor = em ? 'move' : '';
+        }}
+        onPointerLeave={() => {
+          gl.domElement.style.cursor = '';
+        }}
+      >
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+      {ativo && item && <Contorno item={item} vaso={vaso} />}
+      {ativo && (
+        <group ref={alcas}>
+          {(Object.keys(lugares) as Alca[]).map((qual) => (
+            <mesh
+              key={qual}
+              position={[lugares[qual][0], 0, lugares[qual][1]]}
+              renderOrder={10}
+              onPointerDown={pegarAlca(qual)}
+              onPointerOver={() => {
+                gl.domElement.style.cursor = qual === 'altura' ? 'ns-resize' : 'ew-resize';
+              }}
+              onPointerOut={() => {
+                gl.domElement.style.cursor = '';
+              }}
+            >
+              <sphereGeometry args={[Math.max(3.4, H * 0.036), 20, 14]} />
+              <meshBasicMaterial color={ROSA} depthTest={false} transparent />
+            </mesh>
+          ))}
+        </group>
+      )}
+    </group>
+  );
+}
+
 function Camera({
+  controles,
+  parada,
   raio,
   largura,
   altura,
   visao,
 }: {
+  controles: RefObject<Controles | null>;
+  /** No Estúdio o vaso não gira sozinho. */
+  parada: boolean;
   raio: number;
   /** Metade da largura do que aparece, contando a régua. */
   largura: number;
@@ -132,7 +408,6 @@ function Camera({
   visao: Visao;
 }) {
   const { camera, size, invalidate } = useThree();
-  const controles = useRef<Controles>(null);
   const [girando, setGirando] = useState(() => !semMovimento());
   // Muda a distância só quando o tamanho muda bastante, para o vaso não "pular" ao arrastar.
   const abertura = Math.tan((14 * Math.PI) / 180);
@@ -165,7 +440,7 @@ function Camera({
       enablePan={false}
       minDistance={60}
       maxDistance={1600}
-      autoRotate={girando && visao === 'livre'}
+      autoRotate={girando && !parada && visao === 'livre'}
       autoRotateSpeed={0.9}
       onStart={() => setGirando(false)}
     />
@@ -179,14 +454,24 @@ export default function CenaVaso({
   visao,
   cortado,
   companhia,
+  planta,
+  editado,
+  estudio,
+  palco,
 }: {
   montagem: Montagem;
   vaso: Vaso;
-  cor: string;
+  cor: CorDisponivel;
   visao: Visao;
   cortado: boolean;
   companhia: boolean;
+  planta: Planta;
+  /** O vaso como a pessoa acabou de mudar, antes de o desenho novo ficar pronto. */
+  editado: Vaso;
+  estudio: boolean;
+  palco: RefPalco;
 }) {
+  const controles = useRef<Controles>(null);
   const z = montagem.pratinho ? vaso.fundoMm + 2 : 0;
   const raio = Math.max(
     montagem.medidas ? montagem.medidas.vaso.larguraMm / 2 : raioNominal(vaso, 1),
@@ -226,7 +511,8 @@ export default function CenaVaso({
       {montagem.pratinho && <Peca superficie={montagem.pratinho} cor={cor} />}
       {acompanhado && (
         <>
-          <Suculenta
+          <PlantaNoVaso
+            planta={planta}
             raio={raioInterno(vaso, 1 - 8 / vaso.alturaMm) - 0.3}
             z={z + corpo + vaso.alturaMm - 8}
           />
@@ -239,7 +525,21 @@ export default function CenaVaso({
           <shadowMaterial opacity={0.2} />
         </mesh>
       )}
-      <Camera raio={raio} largura={acompanhado ? raio + 34 : raio} altura={topo} visao={visao} />
+      <Mexer
+        vaso={editado}
+        base={z + corpo}
+        ativo={estudio && !cortado && visao !== 'fundo'}
+        palco={palco}
+        controles={controles}
+      />
+      <Camera
+        controles={controles}
+        parada={estudio}
+        raio={raio}
+        largura={acompanhado ? raio + 34 : raio}
+        altura={topo}
+        visao={visao}
+      />
     </Canvas>
   );
 }

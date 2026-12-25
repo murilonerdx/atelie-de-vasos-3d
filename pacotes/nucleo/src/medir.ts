@@ -1,6 +1,7 @@
 import type { Vaso } from '@atelie/contratos';
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
+import { referenciaDaForma } from './formas.ts';
 import type { Malha } from './motor.ts';
 import { raioInterno } from './perfil.ts';
 
@@ -66,6 +67,7 @@ export function balancoMaximo({ vertices, triangulos: t }: Malha) {
  * Não usa a espessura pedida: se o desenho falhar, a medida mostra.
  */
 export function paredeMinima({ vertices: v, triangulos: t }: Malha, p: Vaso) {
+  const forma = referenciaDaForma(p);
   const raioDoFundo = raioInterno(p, p.fundoMm / p.alturaMm);
   const fora: number[] = [];
   const dentro = new Set<number>();
@@ -80,9 +82,11 @@ export function paredeMinima({ vertices: v, triangulos: t }: Malha, p: Vaso) {
     const ny = (z(b) - z(a)) * (x(c) - x(a)) - (x(b) - x(a)) * (z(c) - z(a));
     const nz = (x(b) - x(a)) * (y(c) - y(a)) - (y(b) - y(a)) * (x(c) - x(a));
     if (Math.hypot(nx, ny) < 1e-3 * Math.abs(nz)) continue; // borda, fundo e base: planos
-    const mx = (x(a) + x(b) + x(c)) / 3;
-    const my = (y(a) + y(b) + y(c)) / 3;
+    if (forma && [a, b, c].every((k) => forma.naBoca(x(k), y(k), z(k)))) continue; // boca inclinada
     const mz = (z(a) + z(b) + z(c)) / 3;
+    const [cx, cy] = forma ? forma.centro(mz) : [0, 0];
+    const mx = (x(a) + x(b) + x(c)) / 3 - cx;
+    const my = (y(a) + y(b) + y(c)) / 3 - cy;
     if (mz < p.fundoMm && Math.hypot(mx, my) < raioDoFundo) continue; // parede de um furo
     if (nx * mx + ny * my > 0) fora.push(a, b, c);
     else for (const k of [a, b, c]) dentro.add(k);

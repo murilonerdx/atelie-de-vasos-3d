@@ -3,19 +3,22 @@ import {
   CORPOS,
   type CorDisponivel,
   comNome,
-  comSimbolo,
   ehCachepo,
   FAIXAS,
+  FORMAS,
   FORMATOS,
+  type Forma,
+  type Formato,
+  LETRAS,
   LIMITE_NOME,
   type Material,
   modeloDe,
-  SIMBOLOS,
-  type Simbolo,
-  simboloDe,
+  SILHUETAS,
+  type Silhueta,
   type TIPOS_TEXTURA,
   type Vaso,
 } from '@atelie/contratos';
+import { contorno, TAU } from '@atelie/nucleo';
 import { type ReactNode, useEffect, useId, useState } from 'react';
 import { Botao, CampoTexto } from '../componentes/basicos.tsx';
 import { useFiltroModelos } from '../componentes/modelos.tsx';
@@ -170,6 +173,16 @@ const Amostra = ({ tipo }: { tipo: (typeof TIPOS_TEXTURA)[number] }) => (
   </svg>
 );
 
+/** Bolinha de cor: duas cores, metal e mármore aparecem como são. */
+export const amostraDaCor = ({ hex, hex2, acabamento }: CorDisponivel) => {
+  if (hex2) return `linear-gradient(to top, ${hex}, ${hex2})`;
+  if (acabamento === 'metalico')
+    return `linear-gradient(135deg, ${hex} 25%, color-mix(in srgb, ${hex}, white 65%) 50%, ${hex} 75%)`;
+  if (acabamento === 'marmore')
+    return `repeating-linear-gradient(125deg, ${hex} 0 6px, #8b8d91 7px, ${hex} 8px 11px)`;
+  return hex;
+};
+
 export const USO_MATERIAL: Record<Material, string> = {
   PETG: 'Para vaso com planta',
   PLA: 'Decorativo, lugar seco',
@@ -234,46 +247,13 @@ function Galeria({ aoEscolher }: { aoEscolher: () => void }) {
   );
 }
 
-/** Põe um símbolo em qualquer vaso. */
-function Simbolos({ olhar }: { olhar: (v: Visao) => void }) {
-  const { vaso, trocar } = useEditor();
-  const atual = simboloDe(vaso);
-  const escolher = (s: Simbolo | null) => {
-    const novo = comSimbolo(vaso, s);
-    trocar(novo);
-    const onde = novo.enfeites.find((e) => e.peca === s)?.angulo;
-    olhar(onde === 180 ? 'atras' : 'frente');
-  };
-  return (
-    <>
-      <p className="text-14 text-suave">
-        O símbolo sai em relevo. Se o vaso já tem carinha, ele vai na parte de trás.
-      </p>
-      {atual && <Botao onClick={() => escolher(null)}>Tirar o símbolo</Botao>}
-      <ul className="grid grid-cols-3 gap-2">
-        {(Object.keys(SIMBOLOS) as Simbolo[]).map((s) => (
-          <li key={s}>
-            <Cartao
-              imagem={`/simbolos/${s}.svg`}
-              nome={SIMBOLOS[s]}
-              ativo={s === atual}
-              aoEscolher={() => escolher(s)}
-            />
-          </li>
-        ))}
-      </ul>
-    </>
-  );
-}
-
-const DESENHO_FORMATO: Record<keyof typeof FORMATOS, string> = {
-  redondo: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18Z',
-  quadrado: 'M6 4H18Q20 4 20 6V18Q20 20 18 20H6Q4 20 4 18V6Q4 4 6 4Z',
-  hexagonal: 'M7 3.500H17L22 12L17 20.500H7L2 12Z',
-  flor: 'M12 3a4 4 0 0 1 4 4a4 4 0 0 1 4 6a4 4 0 0 1-4 5a4 4 0 0 1-8 0a4 4 0 0 1-4-5a4 4 0 0 1 4-6a4 4 0 0 1 4-4Z',
-  estrela: 'M12 2L15 9L22 9.500L16.500 14L18.500 21L12 17L5.500 21L7.500 14L2 9.500L9 9Z',
-  coracao: 'M12 21C5 15 2 12 2 8A5 5 0 0 1 12 6A5 5 0 0 1 22 8C22 12 19 15 12 21Z',
-};
+/** Contorno visto de cima, tirado do mesmo cálculo que desenha o vaso. */
+const desenhoDoFormato = (formato: Formato) =>
+  `M${Array.from({ length: 72 }, (_, i) => {
+    const a = (i / 72) * TAU;
+    const r = 10.5 * contorno({ formato } as Vaso, a);
+    return `${(12 + r * Math.cos(a)).toFixed(1)} ${(12 - r * Math.sin(a)).toFixed(1)}`;
+  }).join('L')}Z`;
 
 export function useSecoes(
   cores: CorDisponivel[],
@@ -289,7 +269,6 @@ export function useSecoes(
     mudar({ furos: { ...v.furos, ...x } }, chave);
   return [
     { id: 'modelo', nome: 'Modelos', conteudo: <Galeria aoEscolher={() => olhar('livre')} /> },
-    { id: 'simbolo', nome: 'Símbolos', conteudo: <Simbolos olhar={olhar} /> },
     {
       id: 'nome',
       nome: 'Nome e logo',
@@ -305,12 +284,22 @@ export function useSecoes(
           />
           {v.nome.texto.trim() !== '' && (
             <Escolha
+              legenda="Estilo da letra"
+              valor={v.nome.letra}
+              aoMudar={(letra) =>
+                mudar({ nome: { ...v.nome, letra: letra as Vaso['nome']['letra'] } }, 'nome.letra')
+              }
+              opcoes={Object.entries(LETRAS).map(([valor, nome]) => ({ valor, nome }))}
+            />
+          )}
+          {v.nome.texto.trim() !== '' && (
+            <Escolha
               legenda="Tamanho das letras"
               valor={String(v.nome.tamanho)}
               aoMudar={(t) => mudar({ nome: { ...v.nome, tamanho: Number(t) } }, 'nome.tamanho')}
               opcoes={[
-                { valor: '16', nome: 'Normal' },
-                { valor: '26', nome: 'Grande' },
+                { valor: '28', nome: 'Normal' },
+                { valor: '40', nome: 'Grande' },
               ]}
             />
           )}
@@ -354,7 +343,7 @@ export function useSecoes(
               amostra: (
                 <span
                   className="size-6 shrink-0 rounded-full border border-campo"
-                  style={{ background: c.hex }}
+                  style={{ background: amostraDaCor(c) }}
                 />
               ),
             }))}
@@ -414,6 +403,44 @@ export function useSecoes(
       detalhe: true,
       conteudo: (
         <>
+          {v.corpo === 'nenhum' && (
+            <Escolha
+              legenda="Jeito do vaso"
+              valor={v.forma.tipo}
+              aoMudar={(tipo) => mudar({ forma: { ...v.forma, tipo } }, 'forma')}
+              opcoes={(Object.keys(FORMAS) as Forma[]).map((x) => ({ valor: x, nome: FORMAS[x] }))}
+            />
+          )}
+          {v.corpo === 'nenhum' && v.forma.tipo !== 'certinha' && (
+            <>
+              <Deslizante
+                campo="forma.forca"
+                valor={v.forma.forca}
+                unidade="×"
+                passo={0.1}
+                aoMudar={(forca) => mudar({ forma: { ...v.forma, forca } }, 'forca')}
+              />
+              <Botao
+                onClick={() =>
+                  mudar(
+                    { forma: { ...v.forma, sorteio: (v.forma.sorteio + 1) % 10_000 } },
+                    'sorteio',
+                  )
+                }
+              >
+                Outro parecido
+              </Botao>
+            </>
+          )}
+          <Escolha
+            legenda="Corpo visto de lado"
+            valor={v.silhueta}
+            aoMudar={(silhueta) => mudar({ silhueta }, 'silhueta')}
+            opcoes={(Object.keys(SILHUETAS) as Silhueta[]).map((x) => ({
+              valor: x,
+              nome: SILHUETAS[x],
+            }))}
+          />
           <Escolha
             legenda="Corpo embaixo do vaso"
             valor={v.corpo}
@@ -433,7 +460,7 @@ export function useSecoes(
               amostra: (
                 <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
                   <path
-                    d={DESENHO_FORMATO[f]}
+                    d={desenhoDoFormato(f)}
                     fill="var(--color-linha)"
                     stroke="var(--color-texto)"
                     strokeWidth="1.500"

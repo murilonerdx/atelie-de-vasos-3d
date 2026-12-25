@@ -126,7 +126,7 @@ function sombrear(cores: Float32Array, prof: Float32Array, W: number, H: number,
 
 /** Projeção sem perspectiva: as medidas da imagem são proporcionais às da peça. */
 export function desenhar(
-  pecas: readonly { malha: Malha; cor: Cor; x?: number; z?: number }[],
+  pecas: readonly { malha: Malha; cor: Cor; x?: number; z?: number; claridade?: number }[],
   { largura, altura, elevacao = 18, escalaPxPorMm, fundo }: OpcoesDesenho,
 ): Imagem {
   const S = 2; // desenha no dobro e reduz, para suavizar as bordas
@@ -134,7 +134,7 @@ export function desenhar(
   const H = altura * S;
   const e = (elevacao * Math.PI) / 180;
   const [se, ce] = [Math.sin(e), Math.cos(e)];
-  const partes = pecas.map(({ malha, cor, x = 0, z = 0 }) => {
+  const partes = pecas.map(({ malha, cor, x = 0, z = 0, claridade = 0.58 }) => {
     const { posicoes: p, normais } = superficie(malha);
     const tela = new Float32Array(p.length);
     for (let i = 0; i < p.length; i += 3) {
@@ -143,7 +143,7 @@ export function desenhar(
       tela[i + 1] = pz * ce + py * se;
       tela[i + 2] = -py * ce + pz * se; // maior = mais perto de quem olha
     }
-    return { tela, normais, cor };
+    return { tela, normais, cor, claridade };
   });
   const lim = [Infinity, -Infinity, Infinity, -Infinity] as [number, number, number, number];
   for (const { tela } of partes)
@@ -161,7 +161,7 @@ export function desenhar(
   const prof = new Float32Array(W * H).fill(-Infinity);
   const cores = new Float32Array(W * H * 4);
   const luz = [-0.45, -0.62, 0.64];
-  for (const { tela, normais, cor } of partes)
+  for (const { tela, normais, cor, claridade } of partes)
     for (let i = 0; i < tela.length; i += 9) {
       const X = [0, 3, 6].map((k) => ((tela[i + k] as number) - cx) * esc + W / 2) as number[];
       const Y = [1, 4, 7].map((k) => H / 2 - ((tela[i + k] as number) - cy) * esc) as number[];
@@ -194,7 +194,7 @@ export function desenhar(
               (b0 * (normais[i + k] as number) +
                 b1 * (normais[i + 3 + k] as number) +
                 b2 * (normais[i + 6 + k] as number));
-          const f = 0.42 + 0.62 * Math.max(0, claro);
+          const f = claridade + (1.08 - claridade) * Math.max(0, claro);
           for (let k = 0; k < 3; k++) cores[o * 4 + k] = Math.min(255, (cor[k] as number) * f);
           cores[o * 4 + 3] = 255;
         }

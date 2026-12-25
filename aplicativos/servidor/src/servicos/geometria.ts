@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { AreaUtil, Material, Vaso } from '@atelie/contratos';
-import { pesoGramas } from '@atelie/contratos';
+import { PLANTAS, pesoGramas } from '@atelie/contratos';
 import {
   carregarMotor,
   codificarPNG,
@@ -9,8 +9,12 @@ import {
   corrigir,
   desenhar,
   ehCorrecao,
+  inventarAprovado,
   type Medidas,
   type Pecas,
+  type PedidoInvencao,
+  type Planta,
+  plantado,
   type VasoConferido,
 } from '@atelie/nucleo';
 
@@ -73,6 +77,24 @@ export function imagemMontada(vaso: Vaso, hex: string, area: AreaUtil) {
     return Buffer.from(codificarPNG(desenhar(lista, { largura: 720, altura: 560 })));
   });
 }
+
+const PLANTAS_DA_FOTO = Object.keys(PLANTAS) as Planta[];
+/** Foto da vitrine, com uma planta de exemplo. O mesmo vaso recebe sempre a mesma planta. */
+export function imagemPlantada(vaso: Vaso, hex: string, area: AreaUtil, planta?: Planta) {
+  const hash = hashVaso(vaso);
+  const n = Number.parseInt(hash.slice(0, 6), 16);
+  const escolhida = planta ?? (PLANTAS_DA_FOTO[n % PLANTAS_DA_FOTO.length] as Planta);
+  return lembrar(imagens, hash + hex + escolhida, 60, () => {
+    const { pecas } = conferir(motor, vaso, area, 'previa');
+    if (!pecas) return Buffer.alloc(0);
+    const cena = plantado(vaso, pecas, hex, escolhida, n);
+    return Buffer.from(codificarPNG(desenhar(cena, { largura: 720, altura: 560 })));
+  });
+}
+
+/** Inventa um vaso que passa em todas as conferências, ou nulo se não achar. */
+export const inventarUm = (pedido: PedidoInvencao) =>
+  inventarAprovado(motor, pedido)?.invencao ?? null;
 
 /** Tenta as correções sugeridas pela conferência, sem tocar nos campos `fixos`. */
 export function consertar(vaso: Vaso, area: AreaUtil, fixos: string[] = []): Vaso {

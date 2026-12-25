@@ -1,12 +1,28 @@
 // Modelos prontos: ponto de partida para quem não quer começar do zero.
 import type { z } from 'zod';
-import { ehSimbolo, esquemaEnfeite, esquemaLogo, LIMITE_NOME, type Simbolo } from './enfeites.ts';
+import {
+  ehSimbolo,
+  esquemaEnfeite,
+  esquemaLogo,
+  LIMITE_NOME,
+  type Peca,
+  SIGNOS,
+  SIMBOLOS,
+  type Signo,
+  type Simbolo,
+} from './enfeites.ts';
 import { esquemaVaso, type Vaso } from './vaso.ts';
 
 type E = z.input<typeof esquemaEnfeite>;
 export const CATEGORIAS = {
+  recortes: 'Camadas e recortes',
+  livres: 'Fora do padrão',
+  nostalgia: 'Casa de vó',
   inteiros: 'Corpo inteiro',
   espirituais: 'Espirituais',
+  orixas: 'Orixás',
+  signos: 'Signos',
+  paixoes: 'Paixões e profissões',
   bichos: 'Bichinhos',
   temas: 'Temas',
   festas: 'Datas especiais',
@@ -162,7 +178,229 @@ const comSimboloNaFrente = (
   vaso: { ...SERENO, enfeites: [simbolo(peca, 50, tamanho)], ...extra },
 });
 
+/** Estrelinhas soltas em volta do signo, sem encostar nele. */
+const CEU: E[] = [
+  [54, 74, 11],
+  [76, 40, 15],
+  [104, 68, 9],
+  [130, 36, 12],
+  [158, 70, 14],
+].map(([angulo, altura, tamanho]) => ({
+  peca: 'estrela',
+  angulo,
+  altura,
+  tamanho,
+  relevo: 2,
+  par: true,
+}));
+const PEDIDO_DE_SIGNO: Record<Signo, string> = {
+  aries: 'aries|arian[oa]',
+  touro: 'signo (de )?touro|taurin[oa]',
+  gemeos: 'signo (de )?gemeos|geminian[oa]',
+  cancer: 'signo (de )?cancer|cancerian[oa]',
+  leao: 'signo (de )?leao|leonin[oa]',
+  virgem: 'signo (de )?virgem|virginian[oa]',
+  libra: 'libra|librian[oa]',
+  escorpiao: 'escorpiao|escorpian[oa]',
+  sagitario: 'sagitario|sagitarian[oa]',
+  capricornio: 'capricornio|capricornian[oa]',
+  aquario: 'signo (de )?aquario|aquarian[oa]',
+  peixes: 'signo (de )?peixes|piscian[oa]',
+};
+const DOS_SIGNOS: Rascunho[] = (Object.keys(SIGNOS) as Signo[]).map((id) => ({
+  id: `signo-${id}`,
+  nome: SIGNOS[id],
+  categoria: 'signos',
+  palavras: new RegExp(`\\b(${PEDIDO_DE_SIGNO[id]})\\b`),
+  vaso: { ...SERENO, enfeites: [simbolo(id, 52, 52), ...CEU] },
+}));
+
+const emVolta = (peca: Peca, n: number, tamanho: number, altura: number, relevo = 2.4): E[] =>
+  Array.from({ length: n }, (_, i) => ({
+    peca,
+    angulo: (((360 / n) * (i + 0.5) + 180) % 360) - 180,
+    altura,
+    tamanho,
+    relevo,
+  }));
+const DAS_PAIXOES: Rascunho[] = [
+  {
+    id: 'amor-de-pet',
+    nome: 'Amor de pet',
+    categoria: 'paixoes',
+    palavras: /\b(patinhas?|pets?|veterinari\w+|pet ?shop)\b/,
+    vaso: {
+      ...SERENO,
+      enfeites: [
+        simbolo('patinha', 54, 52),
+        ...[62, 98, 134].map(
+          (angulo, i): E => ({ ...simbolo('patinha', i % 2 ? 34 : 68, 21, angulo), par: true }),
+        ),
+      ],
+    },
+  },
+  {
+    id: 'cafezinho',
+    nome: 'Cafezinho',
+    categoria: 'paixoes',
+    palavras: /\b(cafe|cafezinho|cafeteria|xicara|padaria|confeitaria)\b/,
+    vaso: { ...SERENO, enfeites: [simbolo('xicara', 52, 56), filete(88, 4), filete(12, 4)] },
+  },
+  {
+    id: 'musica',
+    nome: 'Música',
+    categoria: 'paixoes',
+    palavras: /\b(music\w+|nota musical|cantor\w*|violao|piano)\b/,
+    vaso: {
+      ...SERENO,
+      enfeites: [
+        simbolo('nota_musical', 52, 50),
+        ...[66, 108, 150].map(
+          (angulo, i): E => ({
+            ...simbolo('nota_musical', i % 2 ? 34 : 66, 22, angulo),
+            par: true,
+          }),
+        ),
+      ],
+    },
+  },
+  {
+    id: 'leitura',
+    nome: 'Amor por livros',
+    categoria: 'paixoes',
+    palavras: /\b(livros?|leitura|leitora?|professora?|biblioteca|livraria)\b/,
+    vaso: { ...SERENO, enfeites: [simbolo('livro', 50, 62), filete(88, 4), filete(12, 4)] },
+  },
+  {
+    id: 'infinito',
+    nome: 'Para sempre',
+    categoria: 'paixoes',
+    palavras: /\b(infinito|para sempre|casal|casamento|noiv[oa]s?|alianca)\b/,
+    vaso: {
+      ...SERENO,
+      enfeites: [simbolo('infinito', 54, 64), ...emVolta('coracao', 10, 13, 16, 2)],
+    },
+  },
+  {
+    id: 'borboletas',
+    nome: 'Borboletas',
+    categoria: 'paixoes',
+    palavras: /\b(borboletas?)\b/,
+    vaso: {
+      ...SERENO,
+      enfeites: [
+        simbolo('borboleta', 54, 54),
+        ...[64, 104, 146].map(
+          (angulo, i): E => ({
+            ...simbolo('borboleta', i % 2 ? 34 : 68, 26, angulo),
+            girar: i % 2 ? 14 : -14,
+            par: true,
+          }),
+        ),
+      ],
+    },
+  },
+  {
+    id: 'saude',
+    nome: 'Cuidar com amor',
+    categoria: 'paixoes',
+    palavras: /\b(saude|medic[oa]s?|enfermeir[oa]s?|hospital|batimentos?|clinica)\b/,
+    vaso: { ...SERENO, enfeites: [simbolo('batimento', 52, 56), filete(88, 4), filete(12, 4)] },
+  },
+  {
+    id: 'dentinho',
+    nome: 'Dentinho feliz',
+    categoria: 'paixoes',
+    palavras: /\b(dentes?|dentinhos?|dentistas?|odonto\w*)\b/,
+    vaso: {
+      ...SERENO,
+      enfeites: [simbolo('dente', 52, 48), ...emVolta('estrela', 8, 12, 88, 1.8)],
+    },
+  },
+];
+
+/** Fio de contas em volta da boca do vaso. */
+const CONTAS = emVolta('circulo', 28, 9.5, 87, 3.4);
+const doOrixa = (
+  id: string,
+  nome: string,
+  peca: Simbolo,
+  palavras: RegExp,
+  tamanho = 60,
+): Rascunho => ({
+  id,
+  nome,
+  categoria: 'orixas',
+  palavras,
+  vaso: { ...SERENO, alturaMm: 112, enfeites: [simbolo(peca, 45, tamanho), ...CONTAS] },
+});
+const DOS_ORIXAS: Rascunho[] = [
+  doOrixa('oxala', 'Oxalá', 'cajado', /\b(oxala|orixas?|umband\w*|candomble|axe)\b/),
+  doOrixa('iemanja', 'Iemanjá', 'ondas', /\b([iy]emanja|rainha do mar)\b/, 64),
+  doOrixa('oxum', 'Oxum', 'abebe', /\b(oxum|abebe)\b/),
+  doOrixa('ogum', 'Ogum', 'espada', /\b(ogum|sao jorge)\b/),
+  doOrixa('iansa', 'Iansã', 'raio', /\b(iansa|oya|santa barbara)\b/, 58),
+  doOrixa('xango', 'Xangô', 'machado_duplo', /\bxango\b/, 56),
+  doOrixa('oxossi', 'Oxóssi', 'arco_e_flecha', /\b(oxossi|sao sebastiao)\b/, 58),
+  doOrixa('ossain', 'Ossain', 'folhas', /\b(ossain|ossaim|folhas sagradas)\b/),
+];
+/** Um vaso por chakra: vendem sozinhos ou em kit de sete. */
+const DOS_CHAKRAS: Rascunho[] = (
+  [
+    ['raiz', 'raiz|basico'],
+    ['sacral', 'sacral|umbilical'],
+    ['plexo', 'plexo( solar)?'],
+    ['coracao', 'coracao|cardiaco'],
+    ['garganta', 'garganta|laringeo'],
+    ['testa', 'testa|frontal'],
+    ['coroa', 'coroa|coronario'],
+  ] as const
+).map(([id, pedido]) => ({
+  id: `chakra-${id}`,
+  nome: SIMBOLOS[`chakra_${id}`],
+  categoria: 'espirituais',
+  palavras: new RegExp(`\\bchakra (d[ao] )?(${pedido})\\b`),
+  vaso: { ...SERENO, enfeites: [simbolo(`chakra_${id}`, 50, 64), filete(91), filete(9)] },
+}));
+const daRuna = (id: 'protecao' | 'fartura' | 'alegria' | 'uniao'): Rascunho => ({
+  id: `runa-${id}`,
+  nome: SIMBOLOS[`runa_${id}`],
+  categoria: 'espirituais',
+  palavras: new RegExp(`\\brunas?( d[ae])? ${id}\\b`),
+  vaso: { ...SERENO, enfeites: [simbolo(`runa_${id}`, 50, 58), filete(91), filete(9)] },
+});
+
 const ESPIRITUAIS: Rascunho[] = [
+  ...DOS_CHAKRAS,
+  daRuna('protecao'),
+  daRuna('fartura'),
+  daRuna('alegria'),
+  daRuna('uniao'),
+  comSimboloNaFrente(
+    'cristais',
+    'Cristais',
+    'cristal',
+    /\b(crista(l|is)|quartzo|ametista)\b/,
+    {},
+    66,
+  ),
+  comSimboloNaFrente('olho-de-horus', 'Olho de Hórus', 'olho_de_horus', /\bhorus\b/, {}, 70),
+  comSimboloNaFrente(
+    'serpente',
+    'Serpente do infinito',
+    'serpente',
+    /\b(ouroboros|serpente|cobra|renovacao)\b/,
+    {},
+    66,
+  ),
+  comSimboloNaFrente(
+    'espiral-tripla',
+    'Espiral tripla',
+    'espiral_tripla',
+    /\b(espiral tripla|triskle|triskelion|triskel)\b/,
+    {},
+    70,
+  ),
   {
     id: 'buda-meditando',
     nome: 'Buda meditando',
@@ -414,35 +652,13 @@ const ESPIRITUAIS: Rascunho[] = [
     /\b(triquetra|celta|celtic\w*)\b/,
   ),
   comSimboloNaFrente('ankh', 'Ankh', 'ankh', /\b(ankh|egipci\w+|egito)\b/, { alturaMm: 115 }, 48),
-  comSimboloNaFrente(
-    'buzio',
-    'Búzios',
-    'buzio',
-    /\b(buzios?|candomble|umbanda|ifa|orixas?|iemanja|yemanja|oxum)\b/,
-    {
-      enfeites: [
-        ...[-120, -72, -24, 24, 72, 120, 168].map((a) => simbolo('buzio', 54, 24, a)),
-        filete(80, 4),
-        filete(24, 4),
-      ],
-    },
-  ),
-  comSimboloNaFrente(
-    'arco-e-flecha',
-    'Arco e flecha',
-    'arco_e_flecha',
-    /\b(oxossi|arco e flecha)\b/,
-    {},
-    64,
-  ),
-  comSimboloNaFrente(
-    'machado-duplo',
-    'Machado duplo',
-    'machado_duplo',
-    /\b(xango|oxe|machado)\b/,
-    { alturaMm: 112 },
-    62,
-  ),
+  comSimboloNaFrente('buzio', 'Búzios', 'buzio', /\b(buzios?|ifa)\b/, {
+    enfeites: [
+      ...[-120, -72, -24, 24, 72, 120, 168].map((a) => simbolo('buzio', 54, 24, a)),
+      filete(80, 4),
+      filete(24, 4),
+    ],
+  }),
   comSimboloNaFrente('vela', 'Vela', 'vela', /\b(velas?|oracao|fe)\b/, { alturaMm: 112 }, 58),
   comSimboloNaFrente('asas-de-anjo', 'Asas de anjo', 'asas', /\basas?\b/, {}, 80),
 ];
@@ -583,7 +799,10 @@ const RASCUNHOS: Rascunho[] = [
       enfeites: [olhosFelizes(19, 62, 16), sorriso(47, 22), bola(33, 50, 13, 0.7, 1.6)],
     },
   },
+  ...DOS_ORIXAS,
   ...ESPIRITUAIS,
+  ...DOS_SIGNOS,
+  ...DAS_PAIXOES,
   {
     id: 'elefantinho-sentado',
     nome: 'Elefantinho sentado',
@@ -1229,7 +1448,408 @@ const RASCUNHOS: Rascunho[] = [
   },
 ];
 
-export const MODELOS: Modelo[] = RASCUNHOS.map((m) => ({ ...m, vaso: esquemaVaso.parse(m.vaso) }));
+/** Peças moldadas inteiras: cada uma com proporção, movimento e pele próprios. */
+const livre = (
+  id: string,
+  nome: string,
+  palavras: RegExp,
+  forma: NonNullable<z.input<typeof esquemaVaso>['forma']>,
+  extra: z.input<typeof esquemaVaso>,
+): Rascunho => ({
+  id,
+  nome,
+  categoria: 'livres',
+  palavras,
+  vaso: { ...CORPO, paredeMm: 4, ...extra, forma },
+});
+const LIVRES: Rascunho[] = [
+  livre(
+    'chama',
+    'Chama',
+    /\b(chamas?|fogo|labaredas?)\b/,
+    { tipo: 'chama', forca: 1, sorteio: 1 },
+    { alturaMm: 122 },
+  ),
+  livre(
+    'petala-aberta',
+    'Flor aberta',
+    /\b(petalas?|flor aberta)\b/,
+    { tipo: 'petalas', forca: 1, sorteio: 1 },
+    { alturaMm: 112, diametroTopoMm: 124, diametroBaseMm: 74 },
+  ),
+  livre(
+    'pedra-bruta',
+    'Pedra lapidada',
+    /\b(pedra|diamante|lapidad[ao]|low poly)\b/,
+    { tipo: 'pedra', forca: 0.6, sorteio: 4 },
+    { barrigaMm: 5, alturaMm: 104, diametroTopoMm: 104, diametroBaseMm: 78 },
+  ),
+  livre(
+    'dancarino',
+    'Dançarino',
+    /\b(danc\w*|curv[ao] em s)\b/,
+    { tipo: 'curva', forca: 1, sorteio: 1 },
+    { alturaMm: 138, diametroTopoMm: 92, barrigaMm: 4 },
+  ),
+  livre(
+    'vestido',
+    'Vestido',
+    /\b(vestido|saia|drapead[ao]|tecido)\b/,
+    { tipo: 'tecido', forca: 1, sorteio: 3 },
+    { alturaMm: 124, diametroTopoMm: 126, diametroBaseMm: 74, barrigaMm: -4 },
+  ),
+  livre(
+    'caracol',
+    'Caracol',
+    /\b(caracol|concha|espiral)\b/,
+    { tipo: 'caracol', forca: 1, sorteio: 9 },
+    { alturaMm: 96, diametroTopoMm: 112, barrigaMm: 12 },
+  ),
+  livre(
+    'torre-de-pisa',
+    'Torre torta',
+    /\b(torre|tort[ao]|inclinad[ao])\b/,
+    { tipo: 'inclinada', forca: 0.95, sorteio: 1 },
+    { alturaMm: 140, diametroTopoMm: 90, diametroBaseMm: 84, barrigaMm: 0, silhueta: 'pagode' },
+  ),
+  livre(
+    'barro-amassado',
+    'Barro amassado',
+    /\b(amassad[ao]|irregular)\b/,
+    { tipo: 'amassada', forca: 0.95, sorteio: 7 },
+    { barrigaMm: 7, alturaMm: 100, diametroTopoMm: 116 },
+  ),
+  livre(
+    'sorvete',
+    'Sorvete derretido',
+    /\b(sorvete|derretid[ao])\b/,
+    { tipo: 'derretida', forca: 1.2, sorteio: 5 },
+    { alturaMm: 112, diametroTopoMm: 104, barrigaMm: 14 },
+  ),
+  livre(
+    'onda-gigante',
+    'Onda gigante',
+    /\b(onda gigante|tsunami)\b/,
+    { tipo: 'cascata', forca: 0.6, sorteio: 4 },
+    {
+      barrigaMm: 0,
+      alturaMm: 128,
+      diametroTopoMm: 118,
+      arte: { estilo: 'ondas', semente: 3, profundidadeMm: 0.8 },
+    },
+  ),
+  livre(
+    'moranga',
+    'Moranga',
+    /\b(moranga|abobora|jerimum)\b/,
+    { tipo: 'abobora', forca: 1.2, sorteio: 1 },
+    { alturaMm: 82, diametroTopoMm: 92, diametroBaseMm: 84, barrigaMm: 23 },
+  ),
+  livre(
+    'coral-vivo',
+    'Coral vivo',
+    /\b(coral|recife)\b/,
+    { tipo: 'amassada', forca: 0.55, sorteio: 12 },
+    {
+      barrigaMm: 4,
+      alturaMm: 116,
+      diametroTopoMm: 106,
+      diametroBaseMm: 84,
+      arte: { estilo: 'coral', semente: 8, profundidadeMm: 0.8 },
+    },
+  ),
+  livre(
+    'dragao',
+    'Pele de dragão',
+    /\b(dragao|escamas?)\b/,
+    { tipo: 'curva', forca: 0.8, sorteio: 1 },
+    {
+      alturaMm: 132,
+      diametroTopoMm: 94,
+      barrigaMm: 6,
+      arte: { estilo: 'escamas', semente: 5, profundidadeMm: 1.4 },
+    },
+  ),
+  livre(
+    'turbante',
+    'Turbante',
+    /\b(turbante|redemoinho)\b/,
+    { tipo: 'tecido', forca: 0.8, sorteio: 8 },
+    { alturaMm: 90, diametroTopoMm: 98, diametroBaseMm: 84, barrigaMm: 20, torcaoGraus: 60 },
+  ),
+  livre(
+    'coroa-de-fogo',
+    'Vulcão',
+    /\b(vulcao|lava|erupcao)\b/,
+    { tipo: 'chama', forca: 0.8, sorteio: 6 },
+    {
+      alturaMm: 108,
+      diametroTopoMm: 94,
+      diametroBaseMm: 112,
+      barrigaMm: 0,
+      arte: { estilo: 'topografia', semente: 9, profundidadeMm: 0.9 },
+    },
+  ),
+  livre(
+    'meteorito',
+    'Meteorito',
+    /\b(meteor\w*|asteroide|lua cheia)\b/,
+    { tipo: 'derretida', forca: 0.5, sorteio: 14 },
+    {
+      alturaMm: 94,
+      diametroTopoMm: 98,
+      diametroBaseMm: 88,
+      barrigaMm: 11,
+      arte: { estilo: 'bolhas', semente: 6, profundidadeMm: 0.8 },
+    },
+  ),
+];
+
+/** Objetos que lembram a casa da vó: poucos enfeites, bem reconhecíveis. */
+const NOSTALGIA: Rascunho[] = [
+  {
+    id: 'xicara-de-cha',
+    nome: 'Xícara de chá',
+    categoria: 'nostalgia',
+    palavras: /\b(xicara|cha da tarde)\b/,
+    vaso: {
+      ...CORPO,
+      alturaMm: 84,
+      diametroTopoMm: 122,
+      diametroBaseMm: 96,
+      barrigaMm: 8,
+      enfeites: [
+        { peca: 'alca', angulo: 90, altura: 54, tamanho: 19, proporcao: 3.6, relevo: 4.2 },
+        filete(93, 3),
+      ],
+    },
+  },
+  {
+    id: 'bule-da-vovo',
+    nome: 'Bule da vovó',
+    categoria: 'nostalgia',
+    palavras: /\b(bule|chaleira|cafe da vovo)\b/,
+    vaso: {
+      ...CORPO,
+      alturaMm: 104,
+      diametroTopoMm: 88,
+      diametroBaseMm: 84,
+      barrigaMm: 22,
+      enfeites: [
+        { peca: 'alca', angulo: 90, altura: 56, tamanho: 24, proporcao: 2.6, relevo: 4.6 },
+        { peca: 'bico', angulo: -90, altura: 60, tamanho: 34, proporcao: 1.5, relevo: 5.5 },
+        filete(92, 3),
+      ],
+    },
+  },
+  {
+    id: 'manta-de-croche',
+    nome: 'Manta de crochê',
+    categoria: 'nostalgia',
+    palavras: /\b(croche|trico|manta)\b/,
+    vaso: {
+      ...CORPO,
+      alturaMm: 100,
+      diametroTopoMm: 112,
+      diametroBaseMm: 88,
+      barrigaMm: 8,
+      arte: { estilo: 'croche', semente: 1, profundidadeMm: 1.8 },
+    },
+  },
+  {
+    id: 'azulejo-portugues',
+    nome: 'Azulejo português',
+    categoria: 'nostalgia',
+    palavras: /\b(azulejos?|portugu\w+|ladrilho)\b/,
+    vaso: {
+      ...CORPO,
+      alturaMm: 104,
+      diametroTopoMm: 104,
+      diametroBaseMm: 98,
+      barrigaMm: 0,
+      arte: { estilo: 'azulejo', semente: 1, profundidadeMm: 1.4 },
+    },
+  },
+  {
+    id: 'cesto-de-feira',
+    nome: 'Cesto de feira',
+    categoria: 'nostalgia',
+    palavras: /\b(cest[ao]s?|vime|feira)\b/,
+    vaso: {
+      ...CORPO,
+      alturaMm: 88,
+      diametroTopoMm: 116,
+      diametroBaseMm: 106,
+      barrigaMm: 0,
+      arte: { estilo: 'trancado', semente: 1, escala: 0.8, profundidadeMm: 1.4 },
+      enfeites: [
+        { peca: 'alca', angulo: 90, altura: 62, tamanho: 17, proporcao: 3.4, relevo: 4, par: true },
+      ],
+    },
+  },
+  {
+    id: 'jarro-antigo',
+    nome: 'Jarro antigo',
+    categoria: 'nostalgia',
+    palavras: /\b(jarro|anfora|grego|antig[ao])\b/,
+    vaso: {
+      ...CORPO,
+      alturaMm: 132,
+      diametroTopoMm: 88,
+      diametroBaseMm: 78,
+      barrigaMm: 16,
+      enfeites: [
+        { peca: 'alca', angulo: 90, altura: 62, tamanho: 22, proporcao: 3.2, relevo: 4, par: true },
+        filete(90, 4),
+        filete(10, 4),
+        filete(34, 2.5),
+      ],
+    },
+  },
+  {
+    id: 'pote-de-barro',
+    nome: 'Pote de barro',
+    categoria: 'nostalgia',
+    palavras: /\b(moringa|pote de barro|filtro de barro)\b/,
+    vaso: {
+      ...CORPO,
+      alturaMm: 112,
+      diametroTopoMm: 86,
+      diametroBaseMm: 78,
+      barrigaMm: 24,
+      enfeites: [filete(91, 6), filete(74, 2.5), filete(66, 2.5)],
+    },
+  },
+];
+
+/** Textura em camadas e recortes na volta toda, sem desenho na frente. */
+const RECORTES: Rascunho[] = [
+  {
+    id: 'babados',
+    nome: 'Babados',
+    categoria: 'recortes',
+    palavras: /\b(babados?|camadas)\b/,
+    vaso: {
+      ...CORPO,
+      paredeMm: 3,
+      alturaMm: 112,
+      diametroTopoMm: 112,
+      diametroBaseMm: 84,
+      barrigaMm: 6,
+      arte: { estilo: 'babados', semente: 1, escala: 1, profundidadeMm: 3 },
+    },
+  },
+  {
+    id: 'cortadinho',
+    nome: 'Cortadinho',
+    categoria: 'recortes',
+    palavras: /\b(cortad\w+|recort\w+)\b/,
+    vaso: {
+      ...CORPO,
+      paredeMm: 3,
+      alturaMm: 104,
+      diametroTopoMm: 104,
+      diametroBaseMm: 88,
+      barrigaMm: 9,
+      arte: { estilo: 'cortes', semente: 1, escala: 1, profundidadeMm: 2.6 },
+    },
+  },
+  {
+    id: 'lapidado',
+    nome: 'Cristal lapidado',
+    categoria: 'recortes',
+    palavras: /\b(cristal lapidado|losangos?)\b/,
+    vaso: {
+      ...CORPO,
+      paredeMm: 3,
+      alturaMm: 100,
+      diametroTopoMm: 114,
+      diametroBaseMm: 84,
+      barrigaMm: 4,
+      arte: { estilo: 'losangos', semente: 1, escala: 1, profundidadeMm: 2.8 },
+    },
+  },
+  {
+    id: 'ziguezague',
+    nome: 'Zigue-zague',
+    categoria: 'recortes',
+    palavras: /\b(zigue ?zague|chevron)\b/,
+    vaso: {
+      ...CORPO,
+      paredeMm: 3,
+      alturaMm: 118,
+      diametroTopoMm: 96,
+      diametroBaseMm: 84,
+      barrigaMm: 6,
+      arte: { estilo: 'ziguezague', semente: 1, escala: 1, profundidadeMm: 2 },
+    },
+  },
+  {
+    id: 'origami',
+    nome: 'Origami',
+    categoria: 'recortes',
+    palavras: /\b(origami|dobradura)\b/,
+    vaso: {
+      ...CORPO,
+      paredeMm: 3,
+      alturaMm: 112,
+      diametroTopoMm: 108,
+      diametroBaseMm: 90,
+      barrigaMm: 0,
+      arte: { estilo: 'dobradura', semente: 1, escala: 1, profundidadeMm: 3 },
+    },
+  },
+  {
+    id: 'leques',
+    nome: 'Leques',
+    categoria: 'recortes',
+    palavras: /\b(leques?|art deco)\b/,
+    vaso: {
+      ...CORPO,
+      paredeMm: 3,
+      alturaMm: 114,
+      diametroTopoMm: 102,
+      diametroBaseMm: 88,
+      barrigaMm: 5,
+      arte: { estilo: 'leques', semente: 1, escala: 1, profundidadeMm: 1.8 },
+    },
+  },
+  {
+    id: 'alcachofra',
+    nome: 'Alcachofra',
+    categoria: 'recortes',
+    palavras: /\b(alcachofra|pinha)\b/,
+    vaso: {
+      ...CORPO,
+      paredeMm: 3,
+      alturaMm: 96,
+      diametroTopoMm: 92,
+      diametroBaseMm: 84,
+      barrigaMm: 20,
+      arte: { estilo: 'escamas', semente: 1, escala: 1.6, profundidadeMm: 2.4 },
+    },
+  },
+  {
+    id: 'cortadinho-girando',
+    nome: 'Redemoinho cortado',
+    categoria: 'recortes',
+    palavras: /\b(girando)\b/,
+    vaso: {
+      ...CORPO,
+      paredeMm: 3,
+      alturaMm: 110,
+      diametroTopoMm: 112,
+      diametroBaseMm: 86,
+      barrigaMm: 5,
+      arte: { estilo: 'cortes', semente: 1, escala: 1.3, profundidadeMm: 2.4, inclinacao: 0.22 },
+    },
+  },
+];
+
+export const MODELOS: Modelo[] = [...RECORTES, ...LIVRES, ...NOSTALGIA, ...RASCUNHOS].map((m) => ({
+  ...m,
+  vaso: esquemaVaso.parse(m.vaso),
+}));
 
 const ehFigura = (v: Vaso) => v.enfeites.length > 0 || v.corpo !== 'nenhum';
 
@@ -1239,11 +1859,11 @@ function arrumar(v: Vaso): Vaso {
   const juntos = v.nome.texto.trim() !== '' && v.logo !== null;
   return {
     ...v,
-    nome: { ...v.nome, angulo, altura: juntos ? 22 : 50 },
+    nome: { ...v.nome, angulo, altura: juntos ? 26 : 50 },
     logo: v.logo && {
       ...v.logo,
       angulo,
-      altura: juntos ? 62 : 50,
+      altura: juntos ? 68 : 50,
       tamanho: juntos ? 36 : v.logo.tamanho,
     },
   };
@@ -1255,7 +1875,13 @@ export const figurasPara = (descricao: string) =>
 
 /** Troca o desenho, mantendo o que a pessoa já personalizou. */
 export const aplicarModelo = (m: Modelo, atual: Vaso): Vaso =>
-  arrumar({ ...m.vaso, nome: atual.nome, logo: atual.logo, ambiente: atual.ambiente });
+  arrumar({
+    ...m.vaso,
+    nome: atual.nome,
+    logo: atual.logo,
+    fotos: atual.fotos,
+    ambiente: atual.ambiente,
+  });
 
 export function comNome(v: Vaso, texto: string): Vaso {
   const limpo = [...texto.normalize('NFC')]
@@ -1266,6 +1892,14 @@ export function comNome(v: Vaso, texto: string): Vaso {
   return !v.nome.texto.trim() === !limpo.trim() ? novo : arrumar(novo);
 }
 
+export const simboloDe = (v: Vaso) => v.enfeites.find((e) => ehSimbolo(e.peca))?.peca;
+
+/**
+ * O que aparece na galeria. Vaso com símbolo carimbado na frente fica de fora: ele ainda sai
+ * quando a pessoa pede pelo nome, e os símbolos continuam no Estúdio.
+ */
+export const MODELOS_DA_GALERIA = MODELOS.filter((m) => !simboloDe(m.vaso));
+
 /** Põe um símbolo no vaso: na frente, ou atrás quando já há uma carinha. */
 export function comSimbolo(v: Vaso, peca: Simbolo | null): Vaso {
   const resto = v.enfeites.filter((e) => !ehSimbolo(e.peca));
@@ -1274,7 +1908,6 @@ export function comSimbolo(v: Vaso, peca: Simbolo | null): Vaso {
   const enfeite = esquemaEnfeite.parse({ peca, angulo, altura: 52, tamanho: 50, relevo: 2.4 });
   return arrumar({ ...v, enfeites: [...resto, enfeite] });
 }
-export const simboloDe = (v: Vaso) => v.enfeites.find((e) => ehSimbolo(e.peca))?.peca;
 
 export function comLogo(v: Vaso, contornos: number[][] | null): Vaso {
   const logo = contornos && esquemaLogo.parse({ ...v.logo, contornos });
@@ -1283,7 +1916,8 @@ export function comLogo(v: Vaso, contornos: number[][] | null): Vaso {
 
 /** Qual modelo pronto está em uso, sem contar o que foi personalizado. */
 export function modeloDe(v: Vaso): Modelo | undefined {
-  const chave = ({ nome: _n, logo: _l, ambiente: _a, ...resto }: Vaso) => JSON.stringify(resto);
+  const chave = ({ nome: _n, logo: _l, fotos: _f, ambiente: _a, ...resto }: Vaso) =>
+    JSON.stringify(resto);
   const atual = chave(v);
   return MODELOS.find((m) => chave(m.vaso) === atual);
 }

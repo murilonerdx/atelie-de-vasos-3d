@@ -3,6 +3,7 @@ import {
   type ChaveConfiguracao,
   type Configuracoes,
   type CorDisponivel,
+  LIMITE_CORES,
   MATERIAIS,
 } from '@atelie/contratos';
 import { type ReactNode, useState } from 'react';
@@ -299,6 +300,15 @@ function Cores({
               onChange={(e) => trocar(n, { nome: e.target.value })}
               className="min-h-11 min-w-0 flex-1 rounded-campo border border-campo bg-superficie px-3"
             />
+            {c.hex2 && (
+              <input
+                type="color"
+                aria-label={`Segundo tom de ${c.nome || 'nova cor'}`}
+                value={c.hex2}
+                onChange={(e) => trocar(n, { hex2: e.target.value })}
+                className="size-11 shrink-0 rounded-campo border border-campo bg-superficie p-1"
+              />
+            )}
             <Botao
               tipo="simples"
               disabled={cores.length === 1}
@@ -312,11 +322,15 @@ function Cores({
       </ul>
       <Botao
         className="self-start"
-        disabled={cores.length >= 24}
+        disabled={cores.length >= LIMITE_CORES}
         onClick={() => mudar([...cores, { nome: '', hex: '#c9b79c' }])}
       >
         Adicionar cor
       </Botao>
+      <p className="text-14 text-suave">
+        Deixe só as cores que quem imprime consegue fazer. Cor com dois tons usa um fio que muda de
+        cor sozinho.
+      </p>
     </>
   );
 }

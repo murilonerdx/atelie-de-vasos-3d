@@ -1,15 +1,9 @@
 import { alvosDeToque, expect, foto, semRolagemLateral, test } from './apoio.ts';
 
 const abrirAba = async (page: import('@playwright/test').Page, nome: string) => {
-  if (await page.getByRole('tablist').count()) {
-    // No celular, os ajustes finos ficam juntos.
-    const fino = ['Forma', 'Textura', 'Furo e pratinho'].includes(nome);
-    await page.getByRole('tab', { name: fino ? 'Detalhes' : nome }).click();
-  } else {
-    const grupo = page.locator('details', { has: page.locator('summary', { hasText: nome }) });
-    if (!(await grupo.evaluate((d: HTMLDetailsElement) => d.open)))
-      await grupo.locator('summary').click();
-  }
+  // Os ajustes finos ficam juntos.
+  const fino = ['Forma', 'Textura', 'Furo e pratinho'].includes(nome);
+  await page.getByRole('tab', { name: fino ? 'Detalhes' : nome, exact: true }).click();
 };
 
 test('cria um vaso, corta ao meio, desfaz e pede', async ({ page }) => {
@@ -79,8 +73,7 @@ test('vaso reprovado não pode ser pedido, e um botão resolve', async ({ page }
 test('descrever cria três opções e ajusta a escolhida', async ({ page }) => {
   await page.goto('/criar');
   await expect(page.getByText('Pronto para imprimir')).toBeVisible();
-  if (await page.getByRole('tablist').count())
-    await page.getByRole('tab', { name: 'Descrever' }).click();
+  await abrirAba(page, 'Descrever');
   await page.getByLabel('Descreva o vaso').fill('baixo e torcido, para suculenta');
   await page.getByRole('button', { name: 'Criar 3 opções' }).click();
   const opcoes = page.locator('form li button');
@@ -116,6 +109,7 @@ test('escolhe o gatinho, põe um nome e pede', async ({ page }) => {
   await foto(page, 'inicio');
   await page.goto('/criar');
   await expect(page.getByText('Pronto para imprimir')).toBeVisible();
+  await page.getByRole('button', { name: 'Corpo inteiro' }).click();
   await page.getByRole('button', { name: 'Gatinho sentado' }).click();
   await expect(page.getByRole('button', { name: 'Gatinho sentado' })).toHaveAttribute(
     'aria-pressed',
@@ -125,12 +119,6 @@ test('escolhe o gatinho, põe um nome e pede', async ({ page }) => {
   await expect(page.getByText('Pronto para imprimir')).toBeVisible();
   await page.waitForTimeout(1500);
   await foto(page, 'editor-gatinho', false);
-  await abrirAba(page, 'Símbolos');
-  await page.getByRole('button', { name: 'Flor de lótus' }).click();
-  await page.waitForTimeout(2500);
-  await expect(page.getByText('Pronto para imprimir')).toBeVisible();
-  await foto(page, 'editor-simbolo', false);
-  await page.getByRole('button', { name: 'Tirar o símbolo' }).click();
   await abrirAba(page, 'Nome e logo');
   await semRolagemLateral(page);
   await alvosDeToque(page);
@@ -144,4 +132,86 @@ test('escolhe o gatinho, põe um nome e pede', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Pedir vaso' })).toBeVisible();
   await expect(page.getByText('com pratinho')).toBeHidden();
   await foto(page, 'pedir-gatinho');
+});
+
+test('estúdio: põe um símbolo, move no vaso e tira', async ({ page, isMobile }) => {
+  await page.goto('/criar?aba=estudio');
+  await expect(page.getByText('Pronto para imprimir')).toBeVisible();
+  await semRolagemLateral(page);
+  await page.waitForTimeout(1200);
+  const vaso = await page.locator('canvas').boundingBox();
+  if (!vaso) throw new Error('sem cena 3D');
+  const meio = { x: vaso.x + vaso.width / 2, y: vaso.y + vaso.height * 0.52 };
+  const lotus = page.getByRole('button', { name: 'Flor de lótus', exact: true });
+  if (isMobile) await lotus.click();
+  else {
+    await lotus.hover();
+    await page.mouse.down();
+    await page.mouse.move(meio.x - 60, meio.y, { steps: 6 });
+    await page.mouse.move(meio.x, meio.y, { steps: 4 });
+    await page.mouse.up();
+  }
+  await expect(page.getByRole('toolbar', { name: 'Ajustar Flor de lótus' })).toBeVisible();
+  const volta = page.getByRole('slider', { name: 'Em volta do vaso' });
+  const antes = Number(await volta.inputValue());
+  await page.waitForTimeout(2500);
+  await foto(page, 'estudio', false);
+  await alvosDeToque(page);
+  await page.mouse.move(meio.x, meio.y);
+  await page.mouse.down();
+  await page.mouse.move(meio.x + 50, meio.y - 10, { steps: 8 });
+  await page.mouse.up();
+  expect(Number(await volta.inputValue())).toBeGreaterThan(antes + 5);
+  await page.waitForTimeout(2000);
+  await foto(page, 'estudio-movido', false);
+  await page.getByRole('toolbar').getByRole('button', { name: 'Tirar' }).click();
+  await expect(page.getByRole('toolbar')).toBeHidden();
+});
+
+test('inventa vasos, usa um e ramifica', async ({ page }) => {
+  await page.goto('/criar?aba=inventar');
+  await expect(page.getByText('Pronto para imprimir')).toBeVisible();
+  await page.getByRole('button', { name: 'Alienígena' }).click();
+  await page.getByRole('button', { name: 'Inventar 6 vasos' }).click();
+  await expect(page.getByRole('button', { name: 'Inventar 6 vasos' })).toBeEnabled({
+    timeout: 60_000,
+  });
+  const ideias = page.getByRole('button', { name: /^Usar / });
+  expect(await ideias.count()).toBeGreaterThan(3);
+  await ideias.first().click();
+  await expect(page.getByText('Pronto para imprimir')).toBeVisible();
+  await page.waitForTimeout(2500);
+  await semRolagemLateral(page);
+  await foto(page, 'inventar', false);
+  await page.getByRole('button', { name: 'Ramificar' }).first().click();
+  await expect(page.getByRole('navigation', { name: 'Caminho das ideias' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Inventar 6 vasos' })).toBeEnabled({
+    timeout: 60_000,
+  });
+  await foto(page, 'inventar-ramos', false);
+});
+
+test('muda o jeito do vaso e faz a caixa dele', async ({ page }) => {
+  await page.goto('/criar');
+  await expect(page.getByText('Pronto para imprimir')).toBeVisible();
+  await foto(page, 'modelos', false);
+  await abrirAba(page, 'Forma');
+  await page.getByText('Curva em S', { exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Outro parecido' })).toBeVisible();
+  await page.waitForTimeout(2500);
+  await semRolagemLateral(page);
+  await alvosDeToque(page);
+  await foto(page, 'forma', false);
+  await page.getByRole('link', { name: 'Fazer caixa' }).click();
+  await expect(page.getByRole('heading', { name: 'Caixa sob medida' })).toBeVisible();
+  await expect(page.getByLabel('Altura')).toHaveValue('10');
+  await page.waitForTimeout(1500);
+  await semRolagemLateral(page);
+  await alvosDeToque(page);
+  await foto(page, 'caixa');
+  await page.getByLabel('Qual é o tamanho do vaso?').fill('12 por 15 cm');
+  await expect(page.getByLabel('Altura')).toHaveValue('15');
+  const baixou = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Baixar molde para imprimir' }).click();
+  expect((await baixou).suggestedFilename()).toMatch(/\.pdf$/);
 });

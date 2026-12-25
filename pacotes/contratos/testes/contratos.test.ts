@@ -26,9 +26,12 @@ describe('vaso', () => {
       ambiente: 'interno',
       formato: 'redondo',
       corpo: 'nenhum',
+      forma: { tipo: 'certinha', forca: 1, sorteio: 1 },
+      silhueta: 'simples',
       arte: null,
+      fotos: [],
       enfeites: [],
-      nome: { texto: '', angulo: 0, altura: 50, tamanho: 16 },
+      nome: { texto: '', angulo: 0, altura: 50, tamanho: 28, letra: 'cursiva' },
       logo: null,
     });
   });

@@ -24,6 +24,14 @@ export const ESTILOS_ARTE = {
   ceu: 'Lua e estrelas',
   cogumelos: 'Cogumelos',
   borboletas: 'Borboletas',
+  croche: 'Crochê',
+  azulejo: 'Azulejo português',
+  babados: 'Camadas onduladas',
+  cortes: 'Cortadinhos',
+  losangos: 'Losangos lapidados',
+  ziguezague: 'Zigue-zague',
+  dobradura: 'Dobradura',
+  leques: 'Leques',
 } as const;
 export type EstiloArte = keyof typeof ESTILOS_ARTE;
 

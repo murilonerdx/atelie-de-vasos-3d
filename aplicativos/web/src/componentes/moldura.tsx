@@ -53,6 +53,9 @@ export function Cabecalho({ acoes }: { acoes?: ReactNode }) {
       <NavLink to="/painel/vasos" className={LINK}>
         Meus vasos
       </NavLink>
+      <NavLink to="/caixa" className={LINK}>
+        Caixas
+      </NavLink>
       <NavLink to="/painel/configuracoes" className={LINK}>
         Configurações
       </NavLink>

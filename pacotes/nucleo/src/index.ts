@@ -1,11 +1,14 @@
+export * from './caixa.ts';
 export * from './conferencia.ts';
 export { alturaDoCorpo } from './corpos.ts';
 export * from './desenhar.ts';
-export { LETRAS_DISPONIVEIS } from './enfeites.ts';
+export { contornoDaPeca, LETRAS_DISPONIVEIS } from './enfeites.ts';
 export * from './exportar.ts';
+export * from './inventor.ts';
 export * from './medir.ts';
 export { carregarMotor, comLimpeza, type Malha, type Motor } from './motor.ts';
 export * from './pecas.ts';
 export * from './perfil.ts';
+export * from './plantas.ts';
 export { desenharSimbolo } from './simbolos.ts';
 export * from './tracar.ts';

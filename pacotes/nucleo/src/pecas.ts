@@ -1,7 +1,9 @@
 import { temPratinho, type Vaso } from '@atelie/contratos';
 import { mapaDeArte } from './arte.ts';
 import { alturaDoCorpo, montarCorpo, volumeVazio } from './corpos.ts';
+import { corDeHex } from './desenhar.ts';
 import { alcanceEmbaixo, montarEnfeites, temEnfeites } from './enfeites.ts';
+import { bocaDaForma, FINAS, moldarVaso } from './formas.ts';
 import {
   comLimpeza,
   extrairMalha,
@@ -14,18 +16,40 @@ import {
   MedidaImpossivel,
   maiorContorno,
   orbitaDosFuros,
+  profundidadeDaArte,
   raioDeDentro,
   raioExterno,
   raioInterno,
   raioNominal,
   TAU,
 } from './perfil.ts';
+import { montarPlanta, type Planta } from './plantas.ts';
 
 export type Qualidade = 'previa' | 'final';
 export interface Anel {
   z: number;
   giro: number;
   r: (ang: number) => number;
+}
+
+/** O vaso com a planta dentro, para as fotos. */
+export function plantado(p: Vaso, pecas: Pecas, cor: string, planta: Planta, semente = 1) {
+  const z = pecas.pratinho ? p.fundoMm + NERVURA_MM : 0;
+  const forma = bocaDaForma(p);
+  const terra = (p.alturaMm - 7) * forma.altura;
+  const boca = raioInterno(p, terra / p.alturaMm) * forma.raio - 0.3;
+  const chao = z + alturaDoCorpo(p) + terra;
+  return [
+    { malha: pecas.vaso, cor: corDeHex(cor), z },
+    ...(pecas.pratinho ? [{ malha: pecas.pratinho, cor: corDeHex(cor), z: 0 }] : []),
+    ...montarPlanta(planta, boca, semente).map((x) => ({
+      malha: x.malha,
+      cor: corDeHex(x.cor),
+      x: forma.x,
+      z: chao,
+      claridade: 0.8, // pétala fina deixa a luz passar
+    })),
+  ];
 }
 
 /** Voltas com divisões suficientes para o relevo pedido aparecer inteiro. */
@@ -40,21 +64,26 @@ export function divisoes(p: Vaso, qualidade: Qualidade) {
 }
 
 /** Sólido de revolução generalizado: anéis de pontos com tampa em cima e embaixo. */
-export function solido(motor: Motor, aneis: Anel[], seg: number): Solido {
+export function solido(motor: Motor, aneis: Anel[], seg: number, liso = false): Solido {
   const v: number[] = [];
   const t: number[] = [];
   const n = aneis.length;
+  const raios: number[] = [];
   for (const { z, r, giro } of aneis)
     for (let j = 0; j < seg; j++) {
       const a = (j / seg) * TAU;
       const raio = r(a);
+      raios.push(raio);
       v.push(raio * Math.cos(a + giro), raio * Math.sin(a + giro), z);
     }
   const id = (i: number, j: number) => i * seg + (j % seg);
+  const degrau = (a: number, b: number) => Math.abs((raios[a] as number) - (raios[b] as number));
   for (let i = 0; i < n - 1; i++)
     for (let j = 0; j < seg; j++) {
-      t.push(id(i, j), id(i, j + 1), id(i + 1, j + 1));
-      t.push(id(i, j), id(i + 1, j + 1), id(i + 1, j));
+      const [a, b, c, d] = [id(i, j), id(i, j + 1), id(i + 1, j + 1), id(i + 1, j)];
+      // Dobra cada quadrado pelo lado mais plano: linha inclinada do desenho sai sem serrilha.
+      if (liso && degrau(a, c) > degrau(b, d)) t.push(a, b, d, b, c, d);
+      else t.push(a, b, c, a, c, d);
     }
   const cb = v.length / 3;
   v.push(0, 0, (aneis[0] as Anel).z);
@@ -85,15 +114,17 @@ function montarVaso(motor: Motor, p: Vaso, qualidade: Qualidade, g: Guardar) {
   const { Manifold } = motor;
   // A arte precisa de pontos bem juntos: cerca de um a cada 0,8 mm.
   const fino = qualidade === 'final' ? 1 : 0.5;
-  const seg = p.arte
+  const comArte = profundidadeDaArte(p) > 0 || FINAS.includes(p.forma.tipo);
+  const seg = comArte
     ? 4 * Math.round((Math.min(520, Math.max(280, p.diametroTopoMm * 4)) * fino) / 4)
     : divisoes(p, qualidade);
   const segInterno = qualidade === 'final' ? 180 : 96;
   const camadasInternas = qualidade === 'final' ? 96 : 48;
-  const camadas = p.arte
+  const camadas = comArte
     ? Math.max(camadasInternas, Math.round((p.alturaMm / 0.8) * fino))
     : camadasInternas;
   const arte = mapaDeArte(p, seg, camadas);
+  const moldar = moldarVaso(p);
   const H = p.alturaMm;
   const rad = (p.torcaoGraus * Math.PI) / 180;
   const externo: Anel[] = [];
@@ -120,7 +151,7 @@ function montarVaso(motor: Motor, p: Vaso, qualidade: Qualidade, g: Guardar) {
   }
 
   const vazio = g(solido(motor, interno, segInterno));
-  let corpo = g(g(solido(motor, externo, seg)).subtract(vazio));
+  let corpo = g(g(solido(motor, externo, seg, comArte)).subtract(vazio));
   const { quantidade, diametroMm } = p.furos;
   const orbita = orbitaDosFuros(p);
   for (let k = 0; k < quantidade; k++) {
@@ -129,7 +160,12 @@ function montarVaso(motor: Motor, p: Vaso, qualidade: Qualidade, g: Guardar) {
     corpo = g(corpo.subtract(g(furo.translate([orbita * Math.cos(a), orbita * Math.sin(a), -1]))));
   }
   const enfeites = montarEnfeites(motor, p, qualidade, g);
-  const cabeca = enfeites ? semLascas(motor, g(corpo.add(g(enfeites.subtract(vazio)))), g) : corpo;
+  let cabeca = enfeites ? semLascas(motor, g(corpo.add(g(enfeites.subtract(vazio)))), g) : corpo;
+  if (moldar) {
+    const liso = corpo;
+    corpo = g(liso.warp(moldar));
+    cabeca = cabeca === liso ? corpo : g(cabeca.warp(moldar));
+  }
   const figura = montarCorpo(motor, p, qualidade, g);
   if (!figura) return { corpo, vaso: cabeca, vazioMm3: 0 };
   const inteira = semLascas(motor, g(figura.add(g(cabeca.translate([0, 0, alturaDoCorpo(p)])))), g);

@@ -10,9 +10,6 @@ import {
   esquemaMudancaConfiguracoes,
   esquemaMudancaSituacao,
   esquemaVaso,
-  esquemaVasoSalvo,
-  type Vaso,
-  VERSAO_ESQUEMA_VASO,
 } from '@atelie/contratos';
 import { and, asc, desc, eq, inArray, max, ne } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
@@ -37,7 +34,7 @@ import {
   lerConfiguracoes,
   salvarConfiguracoes,
 } from '../servicos/configuracoes.ts';
-import { hashVaso, imagemMontada, pesoTotal, resumir } from '../servicos/geometria.ts';
+import { imagemMontada, pesoTotal, resumir } from '../servicos/geometria.ts';
 import {
   apagarCliente,
   aprovarPedido,
@@ -46,6 +43,7 @@ import {
   mesmaPessoa,
   mudarSituacao,
 } from '../servicos/pedidos.ts';
+import { linhaVaso } from '../servicos/vasos.ts';
 
 type ComId = { Params: { id: string } };
 
@@ -283,26 +281,13 @@ export function rotasPainel(
       .map((v) => ({ ...v, resultado: resumir(v.parametros, areaUtil(db)).resultado })),
   );
 
-  const linhaVaso = (body: unknown) => {
-    const v = esquemaVasoSalvo.parse(body);
-    if (v.publicado && resumir(v.parametros, areaUtil(db)).resultado === 'reprovado')
-      throw new ErroDeUso(
-        'Este vaso foi reprovado na conferência e não pode ir para a vitrine.',
-        409,
-      );
-    return {
-      ...v,
-      versaoEsquema: VERSAO_ESQUEMA_VASO,
-      hashGeometria: hashVaso(v.parametros as Vaso),
-    };
-  };
   app.post('/vasos', async (req, reply) =>
-    reply.code(201).send(db.insert(vasos).values(linhaVaso(req.body)).returning().get()),
+    reply.code(201).send(db.insert(vasos).values(linhaVaso(db, req.body)).returning().get()),
   );
   app.put<ComId>('/vasos/:id', async (req) => {
     const v = db
       .update(vasos)
-      .set(linhaVaso(req.body))
+      .set(linhaVaso(db, req.body))
       .where(eq(vasos.id, req.params.id))
       .returning()
       .get();

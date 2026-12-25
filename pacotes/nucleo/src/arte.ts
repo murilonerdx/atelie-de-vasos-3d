@@ -2,13 +2,14 @@
 // parede aberta em um plano; a última etapa cria rampas embaixo do que salta, para nada ficar no ar.
 import {
   type EstiloArte,
+  type Foto,
   type Mistura,
   PECAS_DA_BORDA,
   type Sorteio,
   sorteio,
   type Vaso,
 } from '@atelie/contratos';
-import { contorno, raioNominal, TAU } from './perfil.ts';
+import { contorno, profundidadeDaArte, raioNominal, TAU } from './perfil.ts';
 
 interface Tela {
   /** Volta do vaso e altura, em mm. */
@@ -493,6 +494,119 @@ const ESTILOS: Record<EstiloArte, (t: Tela) => void> = {
       });
     }
   },
+  croche: (t) => {
+    const cols = Math.max(10, Math.round(t.C / (t.s * 0.62)));
+    const l = t.C / cols;
+    const alto = l * 0.86;
+    preencher(t, (x, z) => {
+      // Cada ponto é um V: dois fios gordinhos que descem para o meio.
+      const u = Math.abs(((x / l) % 1) * 2 - 1);
+      const w = (((z / alto - u * 0.75) % 1) + 1) % 1;
+      return (
+        cupula(Math.abs(w * 2 - 1)) * Math.sqrt(Math.max(0, Math.sin(Math.PI * (0.06 + u * 0.88))))
+      );
+    });
+  },
+  azulejo: (t) => {
+    const cols = Math.max(6, Math.round(t.C / (t.s * 1.5)));
+    const l = t.C / cols;
+    const linhas = Math.max(2, Math.round(t.H / l));
+    const alto = t.H / linhas;
+    preencher(t, (x, z) => {
+      const [u, w] = [((x / l) % 1) * 2 - 1, ((((z / alto) % 1) + 1) % 1) * 2 - 1];
+      const [a, b] = [Math.abs(u), Math.abs(w)];
+      const mm = l / 2;
+      const rejunte = suave(((1 - Math.max(a, b)) * mm - 0.5) / 0.9);
+      const borda = (d: number) => suave((d * mm) / 1 + 0.5);
+      const r = Math.hypot(u, w);
+      const ang = Math.atan2(w, u);
+      const flor = borda(0.3 + 0.36 * Math.abs(Math.cos(2 * ang)) ** 0.7 - r);
+      const miolo = borda(0.17 - r) - borda(0.24 - r);
+      const canto = borda(0.07 - Math.abs(Math.hypot(1 - a, 1 - b) - 0.42));
+      return rejunte * Math.max(0.3, Math.max(flor + miolo, canto));
+    });
+  },
+  babados: (t) => {
+    const n = Math.max(3, Math.round(t.H / (t.s * 0.8)));
+    const alto = t.H / n;
+    const bicos = Math.max(7, Math.round(t.C / (t.s * 1.05)));
+    preencher(t, (x, z) => {
+      // Cada camada nasce rente à parede e abre até a beirada, que desce em ondas.
+      const camada = (k: number) => {
+        const giro = (((x / t.C) * bicos + (k % 2) / 2) % 1) * 2 - 1;
+        const beirada = (k + 1) * alto + alto * 0.34 * (Math.sqrt(1 - giro * giro * 0.96) - 0.6);
+        return (z - (beirada - alto * 1.25)) / (alto * 1.25);
+      };
+      const k = Math.floor(z / alto);
+      const dentro = [k - 1, k, k + 1].map(camada).filter((v) => v >= 0 && v <= 1);
+      return dentro.length ? Math.min(...dentro) ** 0.8 : 0;
+    });
+  },
+  cortes: (t) => {
+    const cols = Math.max(8, Math.round(t.C / (t.s * 0.62)));
+    const l = t.C / cols;
+    const alto = t.H / Math.max(2, Math.round(t.H / (t.s * 1.25)));
+    preencher(t, (x, z) => {
+      const corte = (mx: number, mz: number) => {
+        const u = Math.abs(x / l - mx - Math.round(x / l - mx));
+        const w = Math.abs(z / alto - mz - Math.round(z / alto - mz));
+        const largo = 0.36 * Math.max(0, 1 - (w / 0.47) ** 2);
+        return largo > 0 ? limitar(1 - u / largo) : 0;
+      };
+      return 1 - Math.max(corte(0, 0), corte(0.5, 0.5));
+    });
+  },
+  losangos: (t) => {
+    const cols = Math.max(7, Math.round(t.C / (t.s * 0.95)));
+    const l = t.C / cols;
+    const alto = t.H / Math.max(2, Math.round(t.H / (l * 1.25)));
+    preencher(t, (x, z) => {
+      const [a, b] = [x / l + z / alto, x / l - z / alto];
+      const meio = (v: number) => Math.abs((((v % 1) + 1) % 1) * 2 - 1);
+      return 1 - Math.max(meio(a), meio(b));
+    });
+  },
+  ziguezague: (t) => {
+    const cols = Math.max(6, Math.round(t.C / (t.s * 1.1)));
+    const l = t.C / cols;
+    const alto = t.H / Math.max(4, Math.round(t.H / (t.s * 0.55)));
+    preencher(t, (x, z) => {
+      const dente = Math.abs(((x / l) % 1) * 2 - 1);
+      const w = (((z / alto - dente * 1.5) % 1) + 1) % 1;
+      return cupula(Math.abs(w * 2 - 1) / 0.94);
+    });
+  },
+  dobradura: (t) => {
+    const cols = Math.max(9, Math.round(t.C / (t.s * 0.8)));
+    const l = t.C / cols;
+    const fileira = t.H / Math.max(3, Math.round(t.H / (t.s * 1.15)));
+    preencher(t, (x, z) => {
+      const sobe = Math.abs(((((z / fileira / 2) % 1) + 1) % 1) * 2 - 1);
+      const w = (((x / l + sobe * 0.85) % 1) + 1) % 1;
+      return 1 - Math.abs(w * 2 - 1);
+    });
+  },
+  leques: (t) => {
+    const cols = Math.max(6, Math.round(t.C / (t.s * 1.25)));
+    const l = t.C / cols;
+    const passo = l * 0.5;
+    preencher(t, (x, z) => {
+      // O leque de baixo cobre o de cima, como escamas de pé.
+      const base = Math.floor(z / passo);
+      for (let k = base - 2; k <= base + 1; k++) {
+        const m = (((k % 2) + 2) % 2) / 2;
+        const u = (x / l - m - Math.round(x / l - m)) * 2;
+        const w = (z - k * passo) / (l / 2);
+        const r = Math.hypot(u, w);
+        if (w < 0 || r > 1) continue;
+        const borda = suave(((1 - r) * l) / 2 / 0.9);
+        const raios = 0.45 + 0.55 * Math.abs(Math.cos(Math.atan2(u, w) * 4.5));
+        const arco = r > 0.8 ? 1 : r > 0.72 ? 0.15 : raios;
+        return borda * arco;
+      }
+      return 0;
+    });
+  },
   borboletas: (t) => {
     for (const { x, z, r } of espalhar(t, t.s * 0.28, t.s * 0.5, 0.8)) {
       const giro = t.acaso.entre(-0.7, 0.7);
@@ -579,10 +693,62 @@ function abrirEspaco(t: Tela, p: Vaso) {
   }
 }
 
+/** Foto em relevo, com um friso em volta. */
+function porFoto(t: Tela, p: Vaso, f: Foto) {
+  const tons = Uint8Array.from(atob(f.tons), (c) => c.charCodeAt(0));
+  const tom = (x: number, y: number) => {
+    const [a, b] = [
+      Math.min(f.colunas - 1, Math.max(0, x)),
+      Math.min(f.linhas - 1, Math.max(0, y)),
+    ];
+    const [i, j] = [Math.floor(a), Math.floor(b)];
+    const em = (u: number, v: number) =>
+      (tons[Math.min(f.linhas - 1, v) * f.colunas + Math.min(f.colunas - 1, u)] ?? 0) / 255;
+    const [u, v] = [a - i, b - j];
+    return (
+      (em(i, j) * (1 - u) + em(i + 1, j) * u) * (1 - v) +
+      (em(i, j + 1) * (1 - u) + em(i + 1, j + 1) * u) * v
+    );
+  };
+  const largo = (((p.diametroTopoMm + p.diametroBaseMm) / 2) * f.tamanho) / 100;
+  const [rx, rz] = [largo / 2, (largo * f.linhas) / f.colunas / 2];
+  const cx = (((f.angulo - 90) / 360 + 2) % 1) * t.C;
+  const cz = (f.altura / 100) * t.H;
+  const [c, s] = [Math.cos((f.girar * Math.PI) / 180), Math.sin((f.girar * Math.PI) / 180)];
+  /** Distância até a beirada, em mm. Positiva dentro da foto. */
+  const beirada = (u: number, w: number) => {
+    const menor = Math.min(rx, rz);
+    if (f.moldura === 'redonda') return (1 - Math.hypot(u, w)) * menor;
+    if (f.moldura === 'coracao') {
+      const [x, y] = [u * 1.18, w * 1.12 + 0.12];
+      const k = x * x + y * y - 1;
+      return -(k * k * k - x * x * y * y * y) * menor * 0.4;
+    }
+    return Math.min((1 - Math.abs(u)) * rx, (1 - Math.abs(w)) * rz);
+  };
+  const raio = Math.hypot(rx, rz) + 4;
+  const [px, pz] = [t.C / t.nx, t.H / t.nz];
+  const meia = Math.min(Math.floor(t.nx / 2), Math.ceil(raio / px));
+  const i0 = Math.round(cx / px);
+  for (let j = Math.max(0, Math.ceil((cz - raio) / pz)); j <= Math.min(t.nz, (cz + raio) / pz); j++)
+    for (let i = i0 - meia; i < i0 + meia; i++) {
+      const [dx, dz] = [i * px - cx, j * pz - cz];
+      const [u, w] = [(dx * c + dz * s) / rx, (dz * c - dx * s) / rz];
+      const d = beirada(u, w);
+      const o = j * t.nx + (((i % t.nx) + t.nx) % t.nx);
+      const friso = f.moldura === 'sem' ? 0 : 2.2;
+      if (d <= 0) continue;
+      const imagem = tom(((u + 1) / 2) * (f.colunas - 1), ((1 - w) / 2) * (f.linhas - 1));
+      t.h[o] = d < friso ? 1 : imagem * suave((d - friso) / 0.8);
+    }
+}
+
 /** Recuo da parede, em mm, em cada ponto. Zero é o ponto mais alto do desenho. */
 export function mapaDeArte(p: Vaso, nx: number, nz: number): MapaDeArte | null {
-  if (!p.arte) return null;
-  const { estilo, semente, escala, profundidadeMm: prof, mistura, inclinacao } = p.arte;
+  const prof = profundidadeDaArte(p);
+  if (!prof) return null;
+  const semArte = { estilo: null, semente: 0, escala: 1, mistura: null, inclinacao: 0 };
+  const { estilo, semente, escala, mistura, inclinacao } = p.arte ?? semArte;
   const raio = (p.diametroTopoMm + p.diametroBaseMm) / 4 + p.barrigaMm * 0.6;
   const C = TAU * raio;
   const H = p.alturaMm;
@@ -594,6 +760,8 @@ export function mapaDeArte(p: Vaso, nx: number, nz: number): MapaDeArte | null {
     return tela;
   };
   const tela = pintar(estilo, 0);
+  // Sem desenho, a parede fica no nível de cima e só a foto afunda.
+  if (!estilo) tela.h.fill(1);
   if (mistura) {
     const outra = pintar(mistura.estilo, 1);
     const f = divisa(pintar(null, 2), mistura.jeito);
@@ -615,7 +783,8 @@ export function mapaDeArte(p: Vaso, nx: number, nz: number): MapaDeArte | null {
         tela.h[j * nx + i] = reto[j * nx + ((((i - k) % nx) + nx) % nx)] as number;
     }
   }
-  abrirEspaco(tela, p);
+  if (estilo) abrirEspaco(tela, p);
+  for (const f of p.fotos) porFoto(tela, p, f);
   // Amacia os degraus da grade antes de criar as rampas.
   const bruto = tela.h.slice();
   const h = tela.h;

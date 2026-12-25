@@ -1,15 +1,19 @@
-import { CATEGORIAS, MODELOS } from '@atelie/contratos';
+import { CATEGORIAS, MODELOS_DA_GALERIA } from '@atelie/contratos';
 import { useState } from 'react';
 
 type Categoria = keyof typeof CATEGORIAS;
 
 /** Filtro por tipo, para achar um modelo sem rolar a lista toda. */
-export function useFiltroModelos(inicial: Categoria = 'inteiros') {
+const COM_MODELOS = (Object.keys(CATEGORIAS) as Categoria[]).filter((c) =>
+  MODELOS_DA_GALERIA.some((m) => m.categoria === c),
+);
+
+export function useFiltroModelos(inicial: Categoria = 'recortes') {
   const [tipo, setTipo] = useState<Categoria>(inicial);
   const filtro = (
     <fieldset className="flex flex-wrap gap-2">
       <legend className="sr-only">Tipo de modelo</legend>
-      {(Object.keys(CATEGORIAS) as Categoria[]).map((c) => (
+      {COM_MODELOS.map((c) => (
         <button
           key={c}
           type="button"
@@ -22,5 +26,5 @@ export function useFiltroModelos(inicial: Categoria = 'inteiros') {
       ))}
     </fieldset>
   );
-  return { filtro, modelos: MODELOS.filter((m) => m.categoria === tipo) };
+  return { filtro, modelos: MODELOS_DA_GALERIA.filter((m) => m.categoria === tipo) };
 }

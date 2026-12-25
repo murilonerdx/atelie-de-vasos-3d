@@ -8,6 +8,7 @@ import { Acompanhar, BuscarPedido, NaoAchou, Pedir, Vitrine } from './paginas/Lo
 import './estilo.css';
 
 const Editor = lazy(() => import('./paginas/Editor.tsx').then((m) => ({ default: m.Editor })));
+const Caixa = lazy(() => import('./paginas/Caixa.tsx').then((m) => ({ default: m.Caixa })));
 const Entrar = lazy(() => import('./paginas/Entrar.tsx').then((m) => ({ default: m.Entrar })));
 const painel = () => import('./paginas/Painel.tsx');
 const Hoje = lazy(() => painel().then((m) => ({ default: m.Hoje })));
@@ -41,6 +42,7 @@ function Rotas() {
       <Routes>
         <Route path="/" element={<Vitrine />} />
         <Route path="/criar" element={<Editor />} />
+        <Route path="/caixa" element={<Caixa />} />
         <Route path="/pedir" element={<Pedir />} />
         <Route path="/acompanhar" element={<BuscarPedido />} />
         <Route path="/acompanhar/:codigo" element={<Acompanhar />} />
