@@ -113,3 +113,8 @@ Docker files are included but have never been tested.
 
 The database, orders and passwords stay on your computer, in the `dados` folder, outside Git.
 What is missing or untested is listed in [docs/ESTADO.md](docs/ESTADO.md) (in Portuguese).
+
+## License
+
+[MIT](LICENSE): use, change and sell it, as long as you keep the copyright notice. The raised
+lettering is under the [OFL license](pacotes/nucleo/src/letras.LICENCA-OFL.txt), and each library keeps its own license.

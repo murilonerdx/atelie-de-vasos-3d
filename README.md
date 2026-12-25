@@ -108,3 +108,8 @@ Os arquivos do Docker existem, mas nunca foram testados.
 
 Banco, pedidos e senhas ficam só no seu computador, na pasta `dados`, fora do Git.
 O que falta e o que não foi testado está em [docs/ESTADO.md](docs/ESTADO.md).
+
+## Licença
+
+[MIT](LICENSE): pode usar, mudar e vender, mantendo o aviso de autoria. As letras em relevo seguem a
+[licença OFL](pacotes/nucleo/src/letras.LICENCA-OFL.txt), e cada biblioteca segue a sua.

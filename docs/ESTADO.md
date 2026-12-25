@@ -29,7 +29,6 @@ pacote do fornecedor, inventor, estúdio, conexão com o Claude Code e caixas es
 ## Falta do dono
 - Nome, contato, impressora, área útil, bico e materiais de quem imprime.
 - WhatsApp, chave Pix, nome e cidade do recebedor, custos, valor da hora e margem.
-- Decidir a licença do repositório.
 - Aceitar ou trocar bibliotecas fora da lista: BlueOak-1.0.0 (`glob`, `minimatch`, `lru-cache`,
   `minipass`, `path-scurry`, `graceful-fs`), MPL-2.0 (`lightningcss`, só na construção),
   MIT e Zlib (`pako`) e `webgl-constants` (sem licença informada).
