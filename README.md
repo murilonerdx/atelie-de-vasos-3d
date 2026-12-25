@@ -1,5 +1,7 @@
 # Ateliê de Vasos
 
+**Português** | [English](README.en.md)
+
 Crie vasos 3D, venda e envie os arquivos a quem imprime. Feito para quem não entende de
 modelagem 3D: escolha um modelo, mude o que quiser e baixe os arquivos conferidos.
 
@@ -27,6 +29,8 @@ No primeiro acesso, abra http://localhost:3000/entrar e use o código que aparec
 
 ## Usar
 
+![Editor com o vaso em 3D e a lista de modelos](docs/imagens/editor.jpg)
+
 | Aba | O que faz |
 |---|---|
 | Modelos | Vasos prontos, por tema: camadas e recortes, fora do padrão, casa de vó, bichinhos e outros |
@@ -39,12 +43,18 @@ Vaso reprovado na conferência não vai para a loja nem gera arquivo.
 
 ## Fazer a caixa de papelão
 
+O programa calcula a caixa pelo tamanho do vaso, com cortes, dobras e espaço para a proteção.
+
+![Gerador de caixa: medidas, caixa dobrando em 3D e papelão aberto com cortes e dobras](docs/imagens/gerador-de-caixa.jpg)
+
 Clique em **Fazer caixa**, ao lado do vaso no editor. O dono também acha **Caixas** no menu.
 
 1. Escreva o tamanho do vaso, como "12 por 15 cm".
 2. Escolha o tipo de caixa, a proteção e o papelão.
 3. Baixe o molde em PDF (folhas A4) ou o arquivo para máquina de corte.
 4. Imprima em 100%, confira a régua de 10 cm, corte nas linhas escuras e dobre nas azuis.
+
+Faça uma caixa de teste antes de cortar várias: nenhuma foi montada com papelão de verdade ainda.
 
 ## Vender
 
