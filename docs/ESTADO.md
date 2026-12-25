@@ -11,10 +11,11 @@ pacote do fornecedor, inventor, estúdio, conexão com o Claude Code e caixas es
 - Tudo precisa poder ser impresso: só `aprovado` aparece nas imagens de divulgação.
 
 ## Falta conferir
-- Testes de código: contratos, servidor e hooks passam. A geometria estava rodando ao salvar.
-- Testes de tela: não rodaram até o fim depois das últimas mudanças (`npm run test:telas`).
-- Tela da caixa: calculada e testada por conta, mas ainda não vista no navegador.
-- Tela **Forma** com *Jeito do vaso* e o link **Fazer caixa**: recém-ligados, não vistos.
+- Testes de código: contratos, servidor e hooks passam. Na geometria, 262 de 269 passaram; as 7 falhas
+  foram corrigidas e repetidas com sucesso. Falta uma rodada completa depois da correção.
+- Testes de tela: gatinho, estúdio, jeito do vaso e caixa passam no celular e no computador. Os
+  outros não rodaram depois das últimas mudanças (`npm run test:telas`).
+- "Curva em S" sobre o vaso padrão, que já é torcido, dá "Pode imprimir, com atenção".
 - `docs/imagens/todos-os-modelos.jpg` é anterior às linhas novas
   (`node roteiros/apresentacao.ts <saida.png> <pasta de invenções>`).
 - Planta de exemplo com folhas pode furar a parede em vaso torto. Só aparece na imagem.

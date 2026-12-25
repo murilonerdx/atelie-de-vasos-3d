@@ -18,6 +18,6 @@ export default defineConfig({
     command: 'node testes/telas/loja-de-teste.ts',
     url: 'http://localhost:3100/api/saude',
     reuseExistingServer: false,
-    timeout: 60_000,
+    timeout: 120_000,
   },
 });

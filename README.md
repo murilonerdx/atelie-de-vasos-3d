@@ -33,13 +33,13 @@ No primeiro acesso, abra http://localhost:3000/entrar e use o código que aparec
 | Inventar | O ateliê cria vasos inéditos. **Ramificar** cria seis variações de um deles |
 | Estúdio | Arraste símbolos, formas, carinhas e fotos para o vaso |
 | Nome e logo | Grava um nome ou a sua marca |
-| Cor e material, Tamanho, Forma, Textura | Ajustes finos. Em **Forma**, *Jeito do vaso* entorta, amassa ou lapida o corpo inteiro |
+| Cor e material, Tamanho, Detalhes | Ajustes finos. Em **Detalhes**, *Jeito do vaso* entorta, amassa ou lapida o corpo inteiro |
 
 Vaso reprovado na conferência não vai para a loja nem gera arquivo.
 
 ## Fazer a caixa de papelão
 
-Abra **Caixas** no menu, ou **Fazer caixa** ao lado do vaso no editor.
+Clique em **Fazer caixa**, ao lado do vaso no editor. O dono também acha **Caixas** no menu.
 
 1. Escreva o tamanho do vaso, como "12 por 15 cm".
 2. Escolha o tipo de caixa, a proteção e o papelão.

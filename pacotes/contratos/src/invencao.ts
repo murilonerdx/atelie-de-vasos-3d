@@ -20,7 +20,7 @@ import {
   type Silhueta,
 } from './enfeites.ts';
 import { aplicarModelo, MODELOS } from './modelos.ts';
-import { esquemaVaso, limitarVaso, type Vaso } from './vaso.ts';
+import { esquemaVaso, limitarVaso, PAREDE_FORMA_LIVRE_MM, type Vaso } from './vaso.ts';
 
 interface Estetica {
   nome: string;
@@ -227,6 +227,7 @@ function novaForma(e: Estetica, a: Sorteio): Partial<Vaso> {
     // Vaso redondo não mostra a torção; o desenho já gira sozinho.
     torcaoGraus: formato === 'redondo' ? 0 : arredondar(a.entre(-70, 70), 5),
     formato,
+    ...(livre && { paredeMm: PAREDE_FORMA_LIVRE_MM }),
     forma: {
       tipo: livre ? a.um(LIVRES) : 'certinha',
       forca: arredondar(a.entre(0.5, 0.95), 0.05),
@@ -342,7 +343,12 @@ const RAMOS: Ramo[] = [
       sorteio: a.semente() % 10000,
     };
     return {
-      vaso: { ...v, silhueta: 'simples', forma },
+      vaso: {
+        ...v,
+        silhueta: 'simples',
+        forma,
+        paredeMm: Math.max(v.paredeMm, PAREDE_FORMA_LIVRE_MM),
+      },
       mudanca: `Corpo inteiro: ${FORMAS[tipo].toLowerCase()}`,
     };
   },

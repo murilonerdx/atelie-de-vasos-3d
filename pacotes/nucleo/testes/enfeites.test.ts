@@ -31,14 +31,15 @@ describe('modelos prontos', () => {
     expect(r.pecas?.vaso.corpos).toBe(1);
   });
 
-  it('assentam no pratinho sem encostar na borda', () => {
-    for (const { id, vaso } of MODELOS) {
+  it.each(MODELOS.filter((m) => m.vaso.pratinho).map((m) => [m.id, m.vaso] as const))(
+    '%s assenta no pratinho sem encostar na borda',
+    (_, vaso) => {
       const { vaso: v, pratinho } = criarPecas(motor, vaso, { qualidade: 'previa' });
-      if (!pratinho) continue;
+      if (!pratinho) return;
       const apoiado = solido(v).translate([0, 0, vaso.fundoMm + 2.01]);
-      expect(apoiado.intersect(solido(pratinho)).volume(), id).toBeLessThan(0.5);
-    }
-  });
+      expect(apoiado.intersect(solido(pratinho)).volume()).toBeLessThan(0.5);
+    },
+  );
 });
 
 describe('corpo inteiro', () => {
@@ -53,7 +54,10 @@ describe('corpo inteiro', () => {
   });
 
   it('não cobra o miolo vazio e não leva pratinho', () => {
-    const p = esquemaVaso.parse({ ...MODELOS[0]?.vaso, pratinho: true });
+    const p = esquemaVaso.parse({
+      ...MODELOS.find((m) => m.vaso.corpo !== 'nenhum')?.vaso,
+      pratinho: true,
+    });
     const r = conferir(motor, p, AREA_UTIL_PADRAO);
     expect(r.pecas?.pratinho).toBeNull();
     expect(r.medidas?.volumeVasoMm3).toBeLessThan((r.pecas?.vaso.volumeMm3 ?? 0) * 0.8);

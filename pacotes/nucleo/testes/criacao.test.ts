@@ -5,6 +5,7 @@ import {
   esquemaVaso,
   FORMAS,
   inventar,
+  PAREDE_FORMA_LIVRE_MM,
   PLANTAS,
   SILHUETAS,
 } from '@atelie/contratos';
@@ -35,7 +36,11 @@ test.each(Object.keys(SILHUETAS))('silhueta %s sai em uma peça só', (silhueta)
 
 test.each(Object.keys(FORMAS))('jeito %s sai em uma peça só e com parede firme', (tipo) => {
   const forma = { tipo, forca: 0.6 };
-  const r = conferir(motor, esquemaVaso.parse({ ...liso, forma }), area);
+  const r = conferir(
+    motor,
+    esquemaVaso.parse({ ...liso, forma, paredeMm: PAREDE_FORMA_LIVRE_MM }),
+    area,
+  );
   expect(r.resultado).not.toBe('reprovado');
   expect(r.pecas?.vaso.corpos).toBe(1);
   expect(r.medidas?.paredeMm).toBeGreaterThan(1.6);
@@ -88,6 +93,8 @@ test('as plantas de exemplo têm pontos válidos', () => {
   for (const planta of Object.keys(PLANTAS) as (keyof typeof PLANTAS)[])
     for (const { malha } of montarPlanta(planta, 40)) {
       expect(malha.vertices.every(Number.isFinite)).toBe(true);
-      expect(Math.max(...malha.triangulos)).toBeLessThan(malha.vertices.length / 3);
+      expect(malha.triangulos.reduce((a, b) => Math.max(a, b), 0)).toBeLessThan(
+        malha.vertices.length / 3,
+      );
     }
 });

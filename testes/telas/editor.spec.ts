@@ -204,7 +204,7 @@ test('muda o jeito do vaso e faz a caixa dele', async ({ page }) => {
   await foto(page, 'forma', false);
   await page.getByRole('link', { name: 'Fazer caixa' }).click();
   await expect(page.getByRole('heading', { name: 'Caixa sob medida' })).toBeVisible();
-  await expect(page.getByLabel('Altura')).toHaveValue('10');
+  await expect(page.getByLabel('Altura')).toHaveValue('10,4'); // vaso em cima do pratinho
   await page.waitForTimeout(1500);
   await semRolagemLateral(page);
   await alvosDeToque(page);

@@ -13,6 +13,7 @@ import {
   LIMITE_NOME,
   type Material,
   modeloDe,
+  PAREDE_FORMA_LIVRE_MM,
   SILHUETAS,
   type Silhueta,
   type TIPOS_TEXTURA,
@@ -407,7 +408,17 @@ export function useSecoes(
             <Escolha
               legenda="Jeito do vaso"
               valor={v.forma.tipo}
-              aoMudar={(tipo) => mudar({ forma: { ...v.forma, tipo } }, 'forma')}
+              aoMudar={(tipo) =>
+                mudar(
+                  {
+                    forma: { ...v.forma, tipo },
+                    ...(tipo !== 'certinha' && {
+                      paredeMm: Math.max(v.paredeMm, PAREDE_FORMA_LIVRE_MM),
+                    }),
+                  },
+                  'forma',
+                )
+              }
               opcoes={(Object.keys(FORMAS) as Forma[]).map((x) => ({ valor: x, nome: FORMAS[x] }))}
             />
           )}

@@ -23,6 +23,9 @@ export const AMBIENTES = ['interno', 'externo'] as const;
  * Fonte única das faixas: o esquema, os controles da tela e a IA leem daqui.
  * Medidas em milímetros e ângulos em graus.
  */
+/** Entortar ou amassar o corpo afina a parede em alguns pontos; esta espessura compensa. */
+export const PAREDE_FORMA_LIVRE_MM = 2.8;
+
 export const FAIXAS = {
   alturaMm: { min: 40, max: 240, padrao: 100, inteiro: false, nome: 'Altura' },
   diametroTopoMm: { min: 40, max: 210, padrao: 100, inteiro: false, nome: 'Largura da borda' },
