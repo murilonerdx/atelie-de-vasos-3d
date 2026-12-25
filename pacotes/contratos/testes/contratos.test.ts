@@ -26,6 +26,7 @@ describe('vaso', () => {
       ambiente: 'interno',
       formato: 'redondo',
       corpo: 'nenhum',
+      arte: null,
       enfeites: [],
       nome: { texto: '', angulo: 0, altura: 50, tamanho: 16 },
       logo: null,

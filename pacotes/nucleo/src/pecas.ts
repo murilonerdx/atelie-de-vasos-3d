@@ -1,4 +1,5 @@
 import { temPratinho, type Vaso } from '@atelie/contratos';
+import { mapaDeArte } from './arte.ts';
 import { alturaDoCorpo, montarCorpo, volumeVazio } from './corpos.ts';
 import { alcanceEmbaixo, montarEnfeites, temEnfeites } from './enfeites.ts';
 import {
@@ -82,17 +83,25 @@ function semLascas(motor: Motor, s: Solido, g: Guardar) {
 
 function montarVaso(motor: Motor, p: Vaso, qualidade: Qualidade, g: Guardar) {
   const { Manifold } = motor;
-  const seg = divisoes(p, qualidade);
+  // A arte precisa de pontos bem juntos: cerca de um a cada 0,8 mm.
+  const fino = qualidade === 'final' ? 1 : 0.5;
+  const seg = p.arte
+    ? 4 * Math.round((Math.min(520, Math.max(280, p.diametroTopoMm * 4)) * fino) / 4)
+    : divisoes(p, qualidade);
   const segInterno = qualidade === 'final' ? 180 : 96;
-  const camadas = qualidade === 'final' ? 96 : 48;
+  const camadasInternas = qualidade === 'final' ? 96 : 48;
+  const camadas = p.arte
+    ? Math.max(camadasInternas, Math.round((p.alturaMm / 0.8) * fino))
+    : camadasInternas;
+  const arte = mapaDeArte(p, seg, camadas);
   const H = p.alturaMm;
   const rad = (p.torcaoGraus * Math.PI) / 180;
   const externo: Anel[] = [];
   const interno: Anel[] = [];
   const t0 = p.fundoMm / H;
   const redondo = p.formato === 'redondo';
-  for (let i = 0; i <= camadas; i++) {
-    const t = t0 + (1 - t0) * (i / camadas);
+  for (let i = 0; i <= camadasInternas; i++) {
+    const t = t0 + (1 - t0) * (i / camadasInternas);
     const r = raioInterno(p, t);
     if (r <= p.furos.diametroMm)
       throw new MedidaImpossivel('Cavidade pequena demais para estas medidas');
@@ -107,7 +116,7 @@ function montarVaso(motor: Motor, p: Vaso, qualidade: Qualidade, g: Guardar) {
   });
   for (let i = 0; i <= camadas; i++) {
     const t = i / camadas;
-    externo.push({ z: t * H, giro: rad * t, r: (a) => raioExterno(p, t, a) });
+    externo.push({ z: t * H, giro: rad * t, r: (a) => raioExterno(p, t, a) - (arte?.(t, a) ?? 0) });
   }
 
   const vazio = g(solido(motor, interno, segInterno));

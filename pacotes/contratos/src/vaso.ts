@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { esquemaArte } from './arte.ts';
 import {
   esquemaCorpo,
   esquemaEnfeite,
@@ -70,6 +71,8 @@ export const esquemaVaso = z.strictObject({
   ambiente: z.enum(AMBIENTES).default('interno'),
   formato: esquemaFormato,
   corpo: esquemaCorpo,
+  /** Desenho em relevo que cobre a volta toda. */
+  arte: esquemaArte.nullable().default(null),
   enfeites: z.array(esquemaEnfeite).max(LIMITE_ENFEITES).default([]),
   nome: esquemaNome.prefault({}),
   logo: esquemaLogo.nullable().default(null),

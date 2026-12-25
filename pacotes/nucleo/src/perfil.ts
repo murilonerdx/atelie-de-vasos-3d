@@ -25,9 +25,11 @@ export function recuo(p: Vaso, r: number, ang: number) {
 }
 
 export function recuoMaximo(p: Vaso, r: number) {
-  if (p.textura.tipo === 'lisa') return 0;
-  if (p.textura.tipo === 'facetas') return r * (1 - Math.cos(Math.PI / p.textura.quantidade));
-  return p.textura.profundidadeMm;
+  const arte = p.arte?.profundidadeMm ?? 0;
+  if (p.textura.tipo === 'lisa') return arte;
+  if (p.textura.tipo === 'facetas')
+    return arte + r * (1 - Math.cos(Math.PI / p.textura.quantidade));
+  return arte + p.textura.profundidadeMm;
 }
 
 /** Contorno formado por lados retos com cantos suaves; o meio de cada lado fica a 1 do centro. */

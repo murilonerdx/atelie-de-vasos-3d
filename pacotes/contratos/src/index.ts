@@ -1,6 +1,7 @@
 import './mensagens.ts';
 
 export * from './api.ts';
+export * from './arte.ts';
 export * from './conferencia.ts';
 export * from './configuracao.ts';
 export * from './enfeites.ts';
